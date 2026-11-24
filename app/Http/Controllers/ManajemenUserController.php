@@ -46,6 +46,8 @@ class ManajemenUserController extends Controller
                 'aktif' => User::where('is_aktif', true)->count(),
                 'nonaktif' => User::where('is_aktif', false)->count(),
                 'tanpaEmail' => User::where('is_aktif', true)->where(fn ($q) => $q->whereNull('email')->orWhere('email', ''))->count(),
+                'terautDigi' => User::whereNotNull('digitrans_id')->count(),
+                'lokal' => User::whereNull('digitrans_id')->count(),
             ],
             'unitList' => UnitKerja::where('is_aktif', true)->whereHas('pegawai')->orderBy('nama')->get(),
             'roleList' => User::ROLES,
@@ -129,6 +131,25 @@ class ManajemenUserController extends Controller
         AuditService::catat('update', 'Manajemen User', "Mapping akses login {$akses->name}: ".($perubahan ? implode(', ', $perubahan) : 'tanpa perubahan'), User::class, $akses->id);
 
         return back()->with('sukses', "Akses login {$akses->name} diperbarui".($perubahan ? ' ('.implode(', ', $perubahan).')' : '').'.')->with('info', $pesanInfo);
+    }
+
+    /** Jalankan sinkronisasi manual dari DigiTrans (tombol di halaman Manajemen User). */
+    public function sinkronDigitrans(Request $request)
+    {
+        if (! DigitransService::aktif()) {
+            return back()->with('gagal', 'Integrasi DigiTrans belum aktif.');
+        }
+
+        $stat = DigitransService::sinkronPegawai();
+        AuditService::catat('digitrans-sync', 'Manajemen User', sprintf(
+            'Sinkron manual dari halaman Manajemen User: %d diproses, %d dibuat, %d diperbarui, %d dinonaktifkan, %d gagal.',
+            $stat['diproses'], $stat['dibuat'], $stat['diperbarui'], $stat['dinonaktifkan'], $stat['gagal']
+        ));
+
+        return back()->with('sukses', sprintf(
+            'Sinkron DigiTrans selesai: %d diproses · %d baru · %d diperbarui · %d dinonaktifkan · %d gagal.',
+            $stat['diproses'], $stat['dibuat'], $stat['diperbarui'], $stat['dinonaktifkan'], $stat['gagal']
+        ));
     }
 
     /** Cabut / aktifkan kembali akses login. */

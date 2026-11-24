@@ -77,8 +77,14 @@
             <span class="w-10 h-10 rounded-xl bg-gradient-to-br from-navy-700 to-navy-500 text-white flex items-center justify-center shrink-0"><x-icon name="shield" class="w-5 h-5"/></span>
             <p class="flex-1 min-w-[220px] text-xs text-navy-800">
                 <b class="text-sm">Login terpadu DigiTrans.</b>
-                Username, email, password &amp; status akun pegawai bersumber dari DigiTrans (badge «DigiTrans») dan tersinkron otomatis tiap 15 menit. Di sini hanya <b>peran/level akses</b> yang diatur.
+                Username, email, password &amp; status akun pegawai bersumber dari DigiTrans (badge «DigiTrans») dan tersinkron otomatis tiap 15 menit.
+                <b>{{ number_format($aksesStat['terautDigi'], 0, ',', '.') }} dari {{ number_format($aksesStat['total'], 0, ',', '.') }} akun</b> tertaut DigiTrans · {{ number_format($aksesStat['lokal'], 0, ',', '.') }} akun lokal (login password sendiri).
+                Di sini hanya <b>peran/level akses</b> yang diatur.
             </p>
+            <form action="{{ route('manajemen-user.sinkronDigitrans') }}" method="POST" data-no-loader class="w-full sm:w-auto">
+                @csrf
+                <button class="btn-primary btn-sm w-full sm:w-auto justify-center"><x-icon name="refresh" class="w-4 h-4"/> Sinkron DigiTrans</button>
+            </form>
         </div>
     </div>
 @endif

@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\UnitKerja;
 use App\Models\User;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
@@ -352,15 +353,16 @@ class DigitransService
             }
 
             $user = new User([
-                'username' => $username,
+                // username wajib unik — bila sudah dipakai baris lain, beri akhiran
+                'username' => self::usernameUnik($username),
                 'role' => config('digitrans.role_bawaan'),
                 'is_aktif' => true,
             ]);
         }
 
         $user->digitrans_id = $digitransId;
-        $user->nip = $user->nip ?: $nip;
-        $user->email = $user->email ?: $email;
+        self::tetapkanNip($user, $user->nip ?: $nip);
+        self::tetapkanEmail($user, $user->email ?: $email);
 
         // Kolom password lokal NOT NULL:
         // - punya hash DigiTrans → samakan (perubahan password DigiTrans ikut ke sini)
@@ -412,11 +414,9 @@ class DigitransService
                 }
             }
 
-            // NIP: DigiTrans master — perbarui bila berubah
-            $nip = self::nilai($akun, 'nip');
-            if ($nip !== null) {
-                $user->nip = $nip;
-            }
+            // NIP: DigiTrans master — perbarui bila berubah, dengan penyelesaian
+            // konflik agar tidak menabrak unique constraint users_nip_unique
+            self::tetapkanNip($user, self::nilai($akun, 'nip'));
 
             // Normalisasi otomatis lewat mutator model:
             // gender L/P → Laki-laki/Perempuan; PNS/CPNS/PPPK Penuh Waktu → PNS/CPNS/PPPK;
@@ -471,9 +471,87 @@ class DigitransService
             }
         }
 
-        $user->save();
+        try {
+            $user->save();
+        } catch (UniqueConstraintViolationException $e) {
+            // Pengaman terakhir (mis. dua login bersamaan): kembalikan kolom
+            // unik yang bentrok ke nilai lamanya lalu simpan ulang — login
+            // tidak boleh gagal 500 hanya karena duplikat NIP/email.
+            if ($user->isDirty('nip')) {
+                $user->nip = $user->getOriginal('nip');
+            }
+            if ($user->isDirty('email')) {
+                $user->email = $user->getOriginal('email');
+            }
+            Log::warning('Digitrans: konflik unik saat menyimpan user #'.($user->id ?? 'baru')." — kolom bentrok dikembalikan sementara. ".$e->getMessage());
+            $user->save();
+        }
 
         return $user;
+    }
+
+    // ------------------------------------------------------------------
+    // Penetapan kolom unik (aman terhadap unique constraint lokal)
+    // ------------------------------------------------------------------
+
+    /**
+     * Tetapkan NIP tanpa menabrak unique constraint `users_nip_unique`:
+     * baris lokal lama yang BELUM tertaut DigiTrans dan masih memakai NIP
+     * sama dilepas NIP-nya (akun DigiTrans = pemilik sah NIP, akun lamanya
+     * tetap utuh beserta riwayatnya); bila NIP dipakai akun DigiTrans LAIN
+     * (data kembar di DigiTrans) → NIP user tidak diubah, cukup dicatat.
+     */
+    private static function tetapkanNip(User $user, ?string $nip): void
+    {
+        if ($nip === null || $user->nip === $nip) {
+            return;
+        }
+
+        $saingan = User::where('nip', $nip)
+            ->when($user->exists, fn ($q) => $q->where('id', '!=', $user->id))
+            ->first();
+
+        if ($saingan && $saingan->digitrans_id !== null) {
+            Log::warning("Digitrans: NIP {$nip} dipakai dua akun DigiTrans ({$saingan->digitrans_id} & {$user->digitrans_id}) — NIP user #{$user->id} tidak diubah.");
+
+            return;
+        }
+
+        if ($saingan) {
+            $saingan->nip = null;
+            $saingan->saveQuietly();
+            Log::info("Digitrans: NIP {$nip} dilepas dari akun lokal #{$saingan->id} (belum tertaut) dan diserahkan ke akun DigiTrans user #{$user->id}.");
+        }
+
+        $user->nip = $nip;
+    }
+
+    /** Email unik: hanya ditetapkan bila belum dipakai baris user lain. */
+    private static function tetapkanEmail(User $user, ?string $email): void
+    {
+        if ($email === null || $user->email === $email) {
+            return;
+        }
+
+        $dipakai = User::where('email', $email)
+            ->when($user->exists, fn ($q) => $q->where('id', '!=', $user->id))
+            ->exists();
+
+        if (! $dipakai) {
+            $user->email = $email;
+        }
+    }
+
+    /** Username unik: bila sudah dipakai, tambahkan akhiran -2, -3, dst. */
+    private static function usernameUnik(string $username): string
+    {
+        $dasar = $username;
+        $i = 1;
+        while (User::where('username', $username)->exists()) {
+            $username = $dasar.'-'.(++$i);
+        }
+
+        return $username;
     }
 
     /** Ambil nilai kolom hasil query (alias __kunci), dinormalisasi string/trim. */

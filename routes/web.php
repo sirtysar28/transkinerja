@@ -1,8 +1,10 @@
 <?php
 
 use App\Http\Controllers\Auth\LoginController;
+use App\Http\Controllers\BukuSakuController;
 use App\Http\Controllers\CaptchaController;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\KehadiranController;
 use App\Http\Controllers\LaporanController;
 use App\Http\Controllers\LogBookController;
 use App\Http\Controllers\ManajemenUserController;
@@ -13,6 +15,7 @@ use App\Http\Controllers\PencarianController;
 use App\Http\Controllers\PersetujuanController;
 use App\Http\Controllers\PresensiController;
 use App\Http\Controllers\PengaturanController;
+use App\Http\Controllers\TunjanganController;
 use App\Http\Controllers\UnitKerjaController;
 use Illuminate\Support\Facades\Route;
 
@@ -53,8 +56,8 @@ Route::middleware(['auth'])->group(function () {
     // Pencarian global
     Route::get('/pencarian', [PencarianController::class, 'index'])->name('pencarian');
 
-    // Presensi & jam kerja (semua pengguna ASN terdaftar)
-    Route::middleware('role:pegawai,atasan,admin_unit,superadmin')->group(function () {
+    // Presensi & jam kerja (semua jenis akun — pegawai, atasan, admin bagian, pimpinan & superadmin pun tetap ASN yang mencatat kehadiran)
+    Route::middleware('role:pegawai,atasan,admin_unit,pimpinan,superadmin')->group(function () {
         Route::get('/presensi', [PresensiController::class, 'index'])->name('presensi.index');
         Route::post('/presensi/clock-in', [PresensiController::class, 'clockIn'])->name('presensi.clockIn');
         Route::post('/presensi/clock-out', [PresensiController::class, 'clockOut'])->name('presensi.clockOut');
@@ -72,6 +75,38 @@ Route::middleware(['auth'])->group(function () {
         Route::post('/{logbook}/ajukan', [LogBookController::class, 'ajukan'])->name('ajukan');
         Route::get('/lampiran/{lampiran}/unduh', [LogBookController::class, 'downloadLampiran'])->name('lampiran.download');
         Route::delete('/lampiran/{lampiran}', [LogBookController::class, 'hapusLampiran'])->name('lampiran.hapus');
+    });
+
+    // Rekapitulasi Kehadiran & import E-Presensi (semua peran, cakupan sesuai kewenangan)
+    Route::get('/kehadiran', [KehadiranController::class, 'index'])->name('kehadiran.index');
+    Route::get('/kehadiran/detail', [KehadiranController::class, 'detail'])->name('kehadiran.detail');
+    Route::middleware('role:admin_unit,superadmin')->prefix('kehadiran')->group(function () {
+        Route::post('/import', [KehadiranController::class, 'import'])->name('kehadiran.import');
+        Route::get('/export', [KehadiranController::class, 'export'])->name('kehadiran.export');
+    });
+
+    // Kalkulasi Tunjangan Kinerja & Uang Makan (atasan, admin unit, pimpinan & superadmin)
+    Route::middleware('role:atasan,admin_unit,pimpinan,superadmin')->prefix('tunjangan')->name('tunjangan.')->group(function () {
+        Route::get('/', [TunjanganController::class, 'index'])->name('index');
+        Route::post('/generate', [TunjanganController::class, 'generate'])->name('generate');
+        Route::post('/{tunjangan}', [TunjanganController::class, 'update'])->name('update');
+        Route::get('/export', [TunjanganController::class, 'export'])->name('export');
+        Route::get('/cetak', [TunjanganController::class, 'cetak'])->name('cetak');
+    });
+
+    // Kategori Penerapan Buku Saku Pegawai (semua peran mencatat; kategori oleh Superadmin)
+    Route::prefix('buku-saku')->name('buku-saku.')->group(function () {
+        Route::get('/', [BukuSakuController::class, 'index'])->name('index');
+        Route::get('/buat', [BukuSakuController::class, 'create'])->name('create');
+        Route::post('/', [BukuSakuController::class, 'store'])->name('store');
+        Route::get('/{bukuSaku}', [BukuSakuController::class, 'show'])->name('show');
+        Route::get('/{bukuSaku}/ubah', [BukuSakuController::class, 'edit'])->name('edit');
+        Route::put('/{bukuSaku}', [BukuSakuController::class, 'update'])->name('update');
+        Route::delete('/{bukuSaku}', [BukuSakuController::class, 'destroy'])->name('destroy');
+        Route::middleware('role:superadmin')->group(function () {
+            Route::post('/kategori', [BukuSakuController::class, 'kategoriStore'])->name('kategori.store');
+            Route::post('/kategori/{kategori}/toggle', [BukuSakuController::class, 'kategoriToggle'])->name('kategori.toggle');
+        });
     });
 
     // Laporan kinerja (semua peran, data sesuai cakupan)
@@ -111,6 +146,7 @@ Route::middleware(['auth'])->group(function () {
     // Manajemen User — daftar & mapping akses login (menu tersendiri, superadmin)
     Route::middleware('role:superadmin')->prefix('manajemen-user')->name('manajemen-user.')->group(function () {
         Route::get('/', [ManajemenUserController::class, 'index'])->name('index');
+        Route::post('/sinkron-digitrans', [ManajemenUserController::class, 'sinkronDigitrans'])->name('sinkronDigitrans');
         Route::post('/{akses}', [ManajemenUserController::class, 'update'])->name('update');
         Route::post('/{akses}/toggle', [ManajemenUserController::class, 'toggle'])->name('toggle');
     });
@@ -133,6 +169,7 @@ Route::middleware(['auth'])->group(function () {
             Route::post('/referensi/jenis-tugas/{taskType}/toggle', [PengaturanController::class, 'taskTypeToggle'])->name('taskType.toggle');
             Route::post('/referensi/output', [PengaturanController::class, 'outputStore'])->name('output.store');
             Route::post('/referensi/output/{outputRef}/toggle', [PengaturanController::class, 'outputToggle'])->name('output.toggle');
+            Route::post('/tpp', [PengaturanController::class, 'tppStore'])->name('tpp.store');
             Route::get('/periode', fn () => redirect()->route('pengaturan.index', ['tab' => 'periode']))->name('periode');
             Route::get('/referensi', fn () => redirect()->route('pengaturan.index', ['tab' => 'referensi']))->name('referensi');
             Route::get('/audit', fn () => redirect()->route('pengaturan.index', ['tab' => 'audit']))->name('audit');

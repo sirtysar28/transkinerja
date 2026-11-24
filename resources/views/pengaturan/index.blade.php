@@ -34,6 +34,12 @@
         <div id="tab-referensi" class="tab-pane {{ $tabAktif === 'referensi' ? '' : 'hidden' }}">
             @include('pengaturan.sections.referensi')
         </div>
+        <div id="tab-tpp" class="tab-pane {{ $tabAktif === 'tpp' ? '' : 'hidden' }}">
+            @include('pengaturan.sections.tpp')
+        </div>
+        <div id="tab-integrasi" class="tab-pane {{ $tabAktif === 'integrasi' ? '' : 'hidden' }}">
+            @include('pengaturan.sections.integrasi')
+        </div>
         <div id="tab-audit" class="tab-pane {{ $tabAktif === 'audit' ? '' : 'hidden' }}">
             @include('pengaturan.sections.audit')
         </div>

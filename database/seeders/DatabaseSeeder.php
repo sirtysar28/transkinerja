@@ -301,6 +301,12 @@ class DatabaseSeeder extends Seeder
             'tautan' => route('logbook.index'),
         ]);
 
+        // ---------- Update 21 November 2026 ----------
+        // Rekap kehadiran TPP Oktober 2026 (file "REKAPITULASI KEHADIRAN TPP BULAN
+        // OKTOBER TAHUN 2026") + kalkulasi tunjangan & kategori Buku Saku Pegawai.
+        $this->call(\Database\Seeders\TppOkt2026Seeder::class);
+        \App\Services\KehadiranService::hitungTpp(10, 2026, $adminPusat->id);
+
         $this->command->info('Seeder selesai. Login contoh: superadmin / atasan / adminbppmt / anggit — password: password');
     }
 }

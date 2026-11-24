@@ -82,14 +82,37 @@ database/seeders/         # data contoh realistis (termasuk log dari file Excel)
 resources/views/          # Blade UI (layout, auth, 8 modul, komponen)
 public/images/            # logo & favicon Kementerian Transmigrasi
 public/manifest.json      # PWA manifest
-tests/Feature/            # 11 uji otomatis (login+captcha, alur persetujuan, RBAC, dll)
+tests/Feature/            # 12 uji otomatis (login+captcha, alur persetujuan, RBAC, jenis akun, dll)
 ```
 
 ## Pengujian
 
 ```bash
-php artisan test   # 39 test, 254 assertions
+php artisan test   # 43 test, 274 assertions
 ```
+
+### Pembaruan 21 November 2026 (dokumen "Update TRANSKINERJA 21 Nov 2026" + rekap E-Presensi)
+
+Modul baru sesuai KAK (basis data boleh kosong/simulasi) — kini lengkap 7 modul pengembangan:
+
+1. **Modul Log Book / Catatan Kinerja Harian** — sudah tersedia (sejak awal).
+2. **Modul Dashboard & Pemantauan Pimpinan** — sudah tersedia (Dashboard per peran + Monitoring).
+3. **Modul Integrasi E-Presensi & DGT** — DGT (DigiTrans) via sinkronisasi database; **E-Presensi via import file Excel rekapitulasi kehadiran** (.xls/.xlsx) langsung dari menu **Rekap Kehadiran** tanpa template. Status kedua integrasi dipantau di *Pengaturan → Integrasi*.
+4. **Modul Rekapitulasi Kehadiran & Kinerja Bulanan** — menu **Rekap Kehadiran**: rekap per pegawai (HK · H · D · CT/CB/CM/CAP · S · A · TB · hari terlambat · total menit potongan), rincian harian per pegawai, filter bulan/tahun/unit + pencarian, ekspor Excel & cetak. Cakupan data mengikuti peran (pegawai = NIP sendiri, admin unit = satu unit, pimpinan & superadmin = semua).
+5. **Modul Kalkulasi Tunjangan Kinerja & Uang Makan** — menu **Tunjangan & Uang Makan**: hitung otomatis dari rekap kehadiran; potongan tunkin per hari bertingkat menurut menit keterlambatan/pulang cepat (≤30′ 0,5% · ≤60′ 1% · ≤90′ 1,5% · >90′ 2% — sesuai legenda file rekap), alpa memotong tunkin (default 5%) & uang makan; besaran bruto & uang makan/hari dikelola Superadmin (*Pengaturan → Tunjangan & Uang Makan*) dan tetap dapat diubah per pegawai; ekspor Excel + format cetak tanda tangan PPK.
+6. **Modul Kategori Penerapan Buku Saku Pegawai** — menu **Buku Saku**: setiap pegawai mencatat hal penting pekerjaan dan mengelompokkannya per **kategori penerapan** (SOP, Kinerja & Pelaporan, Kehadiran, Tunjangan & Kesejahteraan, Disiplin & Etika, Informasi Umum — kategori dikembangkan/diaktifkan oleh Superadmin).
+7. **Modul Manajemen Pengguna & Hak Akses** — sudah tersedia (menu Manajemen User + hak akses 4 level + RBAC middleware).
+
+**Format file rekap E-Presensi yang didukung** (contoh realisasi: *REKAPITULASI KEHADIRAN TPP BULAN OKTOBER TAHUN 2026.xls*): kolom Nama · NIP/NIK · Tanggal · Jam Masuk · Jam Pulang · Check in · Check out · KET · Terlambat · Plg, Cepat · Unit Kerja. Pecahan waktu Excel (`0,3125` = 07.30) & tanggal serial (46296 = 2026-10-01) dikonversi otomatis; kode **D/CT/S/A/TB/CB/CM/CAP** pada kolom check-in/out dikenali sebagai status; **R** (rapat) menjadi keterangan; header per blok pegawai boleh berulang; NIP salah ketik pada satu pegawai (nama+unit sama, beda digit akhir) dirapikan otomatis ke NIP yang paling sering muncul; import ulang periode sama bersifat idempoten (mengganti data lama). Terlambat/pulang cepat/menit potongan dihitung ulang aplikasi dari jadwal vs realisasi. Unit kerja baru pada file dibuat otomatis.
+
+Data contoh Oktober 2026 (7 pegawai TPP: Setjen, Setditjen, PPKTrans, Ditjen PEMK — 22 hari kerja, 154 baris) tersedia lewat `php artisan migrate:fresh --seed` atau seeder `TppOkt2026Seeder`.
+
+### Pembaruan 6 November 2026 — jenis akun (poin 12)
+
+1. **Empat jenis akun dipertegas** — pegawai, **admin bagian** (label peran kini "Admin Bagian / Unit Kerja" sesuai istilah dokumen), pimpinan & super admin.
+2. **Pimpinan & superadmin melihat data SEMUA pegawai** di seluruh modul — diperbaiki: pencarian global sebelumnya hanya menampilkan kegiatan milik sendiri bagi pimpinan.
+3. **Semua jenis akun dapat mencatat presensi** — termasuk pimpinan yang sebelumnya tidak bisa mengakses menu Presensi.
+4. Uji otomatis baru: `JenisAkunTest` (cakupan laporan, pencarian global & presensi untuk tiap jenis akun).
 
 ### Pembaruan 23 Oktober 2026 (dokumen "Update tgl 23 Oktober 2026")
 

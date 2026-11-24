@@ -436,10 +436,12 @@
                 <p class="card-title">Kinerja per Unit — {{ $namaBulan }} {{ $tahun }}</p>
                 <a href="{{ route('monitoring.index') }}" class="text-xs font-semibold text-navy-600 hover:underline shrink-0">Monitoring →</a>
             </div>
-            @if ($perUnit->isNotEmpty() && $perUnit->max('total_kegiatan') > 0)
+            @if ($perUnitAdaKegiatan)
                 <div class="chart-box mt-4" data-chart="bar" data-judul="Kegiatan" data-satuan="kegiatan"
-                     data-labels='@json($perUnit->values()->map(fn ($un) => \Illuminate\Support\Str::limit($un->nama, 16))->all())'
-                     data-values='@json($perUnit->values()->map(fn ($un) => (int) $un->total_kegiatan)->all())'></div>
+                     data-labels='@json(collect($perUnit->items())->values()->map(fn ($un) => \Illuminate\Support\Str::limit($un->nama, 16))->all())'
+                     data-values='@json(collect($perUnit->items())->values()->map(fn ($un) => (int) $un->total_kegiatan)->all())'></div>
+                {{-- Paginasi: 8 unit per halaman supaya grafik tidak memanjang --}}
+                {{ $perUnit->links() }}
             @else
                 <x-empty teks="Belum ada data unit"/>
             @endif

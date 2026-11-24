@@ -2,11 +2,18 @@
     $user = auth()->user();
     $menu = [];
     $menu[] = ['label' => 'Dashboard', 'route' => route('dashboard'), 'icon' => 'dashboard', 'active' => request()->routeIs('dashboard')];
-    if (in_array($user->role, [\App\Models\User::ROLE_PEGAWAI, \App\Models\User::ROLE_ATASAN])) {
-        $menu[] = ['label' => 'Presensi & Jam Kerja', 'route' => route('presensi.index'), 'icon' => 'clock', 'active' => request()->routeIs('presensi.*')];
-    }
+    // Semua jenis akun (pegawai, atasan, admin bagian, pimpinan & superadmin) mencatat kehadiran sendiri
+    $menu[] = ['label' => 'Presensi & Jam Kerja', 'route' => route('presensi.index'), 'icon' => 'clock', 'active' => request()->routeIs('presensi.*')];
+    // Update 21 Nov 2026: rekapitulasi kehadiran E-Presensi (TPP)
+    $menu[] = ['label' => 'Rekap Kehadiran', 'route' => route('kehadiran.index'), 'icon' => 'calendar', 'active' => request()->routeIs('kehadiran.*')];
     $menu[] = ['label' => 'Log Book', 'route' => route('logbook.index'), 'icon' => 'book', 'active' => request()->routeIs('logbook.*')];
     $menu[] = ['label' => 'Laporan Kinerja', 'route' => route('laporan.index'), 'icon' => 'report', 'active' => request()->routeIs('laporan.*')];
+    // Update 21 Nov 2026: kategori penerapan buku saku pegawai
+    $menu[] = ['label' => 'Buku Saku', 'route' => route('buku-saku.index'), 'icon' => 'clipboard', 'active' => request()->routeIs('buku-saku.*')];
+    // Update 21 Nov 2026: kalkulasi tunjangan kinerja & uang makan TPP
+    if (in_array($user->role, [\App\Models\User::ROLE_ATASAN, \App\Models\User::ROLE_ADMIN_UNIT, \App\Models\User::ROLE_PIMPINAN, \App\Models\User::ROLE_SUPERADMIN])) {
+        $menu[] = ['label' => 'Tunjangan & Uang Makan', 'route' => route('tunjangan.index'), 'icon' => 'banknotes', 'active' => request()->routeIs('tunjangan.*')];
+    }
     if (in_array($user->role, [\App\Models\User::ROLE_ATASAN, \App\Models\User::ROLE_ADMIN_UNIT, \App\Models\User::ROLE_SUPERADMIN])) {
         $menu[] = ['label' => 'Persetujuan', 'route' => route('persetujuan.index'), 'icon' => 'check-badge', 'active' => request()->routeIs('persetujuan.*')];
     }

@@ -88,11 +88,11 @@
 </div>
 
 <div class="grid lg:grid-cols-2 gap-6 items-start">
-    {{-- Perbandingan antar unit --}}
+    {{-- Perbandingan antar unit — 15 unit per halaman --}}
     @if ($perUnit->isNotEmpty())
         <div class="card">
             <div class="card-header"><p class="card-title">Perbandingan Kinerja Antar Unit</p></div>
-            @php($maks = max(1, $perUnit->max('total')))
+            @php($maks = max(1, $perUnit->getCollection()->max('total')))
             <div class="px-4 sm:px-5 pb-5 space-y-4">
                 @foreach ($perUnit as $unit)
                     <div>
@@ -107,6 +107,9 @@
                     </div>
                 @endforeach
             </div>
+            @if ($perUnit->hasPages())
+                <div class="px-4 sm:px-5 pb-5 pt-2 border-t border-slate-100">{{ $perUnit->links() }}</div>
+            @endif
         </div>
     @endif
 

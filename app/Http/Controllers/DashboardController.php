@@ -8,6 +8,8 @@ use App\Models\Presensi;
 use App\Models\User;
 use Carbon\CarbonInterface;
 use Illuminate\Http\Request;
+use Illuminate\Pagination\LengthAwarePaginator;
+use Illuminate\Pagination\Paginator;
 use Illuminate\Support\Facades\DB;
 
 class DashboardController extends Controller
@@ -203,16 +205,37 @@ class DashboardController extends Controller
         $menunggu = LogKegiatan::where('status', 'diajukan')->whereBetween('tanggal', [$awalBulan, $akhirBulan])->count();
         $disetujui = LogKegiatan::where('status', 'disetujui')->whereBetween('tanggal', [$awalBulan, $akhirBulan])->count();
 
-        $perUnit = \App\Models\UnitKerja::where('is_aktif', true)->withCount([
+        // Kinerja per unit: dihitung lewat SATU query terkelompok (bukan dua query
+        // per unit seperti sebelumnya), diurut dari unit paling aktif, lalu
+        // DIPAGINASI supaya grafik batang tidak memanjang ke bawah saat jumlah
+        // unit kerja banyak (8 unit per halaman).
+        $unitAktifIds = \App\Models\UnitKerja::where('is_aktif', true)->pluck('id');
+        $hitungUnit = LogKegiatan::join('users', 'users.id', '=', 'log_kegiatans.user_id')
+            ->whereBetween('tanggal', [$awalBulan, $akhirBulan])
+            ->whereIn('users.unit_kerja_id', $unitAktifIds)
+            ->groupBy('users.unit_kerja_id')
+            ->selectRaw("users.unit_kerja_id, COUNT(*) AS total, SUM(status = 'disetujui') AS disetujui")
+            ->get()
+            ->keyBy('unit_kerja_id');
+
+        $semuaUnit = \App\Models\UnitKerja::where('is_aktif', true)->withCount([
             'pegawai' => fn ($q) => $q->where('is_aktif', true),
-        ])->get()->map(function ($unit) use ($awalBulan, $akhirBulan) {
-            $unit->total_kegiatan = LogKegiatan::whereHas('user', fn ($q) => $q->where('unit_kerja_id', $unit->id))
-                ->whereBetween('tanggal', [$awalBulan, $akhirBulan])->count();
-            $unit->disetujui = LogKegiatan::whereHas('user', fn ($q) => $q->where('unit_kerja_id', $unit->id))
-                ->whereBetween('tanggal', [$awalBulan, $akhirBulan])->where('status', 'disetujui')->count();
+        ])->get()->map(function ($unit) use ($hitungUnit) {
+            $unit->total_kegiatan = (int) ($hitungUnit[$unit->id]->total ?? 0);
+            $unit->disetujui = (int) ($hitungUnit[$unit->id]->disetujui ?? 0);
 
             return $unit;
-        })->sortByDesc('total_kegiatan');
+        })->sortByDesc('total_kegiatan')->values();
+
+        $perHalaman = 8;
+        $perUnit = new LengthAwarePaginator(
+            $semuaUnit->forPage(Paginator::resolveCurrentPage(), $perHalaman)->values(),
+            $semuaUnit->count(),
+            $perHalaman,
+            Paginator::resolveCurrentPage(),
+            // query string (bulan/tahun) ikut terjaga saat pindah halaman
+            ['path' => request()->url(), 'query' => request()->query()],
+        );
 
         $periodeAktif = PeriodeLaporan::where('is_aktif', true)->first();
 
@@ -229,6 +252,7 @@ class DashboardController extends Controller
             'menunggu' => $menunggu,
             'disetujui' => $disetujui,
             'perUnit' => $perUnit,
+            'perUnitAdaKegiatan' => (int) $semuaUnit->max('total_kegiatan') > 0,
             'periodeAktif' => $periodeAktif,
             'trenHarian' => $trenHarian,
             'revisiGlobal' => LogKegiatan::where('status', 'revisi')->whereBetween('tanggal', [$awalBulan, $akhirBulan])->count(),

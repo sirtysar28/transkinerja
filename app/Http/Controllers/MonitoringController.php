@@ -43,13 +43,13 @@ class MonitoringController extends Controller
         });
 
         // Perbandingan antar unit (pimpinan, admin unit & superadmin)
-        $perUnit = collect();
+        $perUnitSemua = collect();
         if (in_array($user->role, [User::ROLE_ADMIN_UNIT, User::ROLE_PIMPINAN, User::ROLE_SUPERADMIN], true)) {
             $unitQuery = UnitKerja::where('is_aktif', true);
             if ($user->role === User::ROLE_ADMIN_UNIT) {
                 $unitQuery->where('id', $user->unit_kerja_id);
             }
-            $perUnit = $unitQuery->get()->map(function ($unit) use ($awal, $akhir) {
+            $perUnitSemua = $unitQuery->get()->map(function ($unit) use ($awal, $akhir) {
                 $q = LogKegiatan::whereHas('user', fn ($u) => $u->where('unit_kerja_id', $unit->id))
                     ->whereBetween('tanggal', [$awal, $akhir]);
                 $unit->total = (clone $q)->count();
@@ -57,8 +57,19 @@ class MonitoringController extends Controller
                 $unit->jumlahPegawai = User::where('unit_kerja_id', $unit->id)->where('is_aktif', true)->count();
 
                 return $unit;
-            })->sortByDesc('total');
+            })->sortByDesc('total')->values();
         }
+
+        // Daftar unit dipaginasi 15 item per halaman (pageName sendiri agar tak bentrok
+        // dengan paginasi tabel rekap pegawai p_page di halaman yang sama)
+        $halamanUnit = max(1, (int) $request->query('u_page', 1));
+        $perUnit = new LengthAwarePaginator(
+            $perUnitSemua->forPage($halamanUnit, 15)->values(),
+            $perUnitSemua->count(),
+            15,
+            $halamanUnit,
+            ['path' => $request->url(), 'query' => $request->query(), 'pageName' => 'u_page']
+        );
 
         // Pegawai dengan pelaporan belum lengkap (hari kerja tanpa log)
         $belumLengkap = $rekapPegawai->filter(fn ($r) => $r->hariTerisi < $hariKerja)

@@ -23,7 +23,8 @@ class PencarianController extends Controller
             $logQuery = match ($user->role) {
                 User::ROLE_ATASAN => $logQuery->whereHas('user', fn ($qq) => $qq->where('atasan_id', $user->id)->orWhere('users.id', $user->id)),
                 User::ROLE_ADMIN_UNIT => $logQuery->whereHas('user', fn ($qq) => $qq->where('unit_kerja_id', $user->unit_kerja_id)),
-                User::ROLE_SUPERADMIN => $logQuery,
+                // Pimpinan & superadmin dapat melihat data seluruh pegawai
+                User::ROLE_PIMPINAN, User::ROLE_SUPERADMIN => $logQuery,
                 default => $logQuery->where('user_id', $user->id),
             };
             $hasil->kegiatan = $logQuery->orderByDesc('tanggal')->limit(10)->get();
@@ -37,8 +38,8 @@ class PencarianController extends Controller
                     ->with('unitKerja')->limit(10)->get();
             }
 
-            // Unit kerja (admin)
-            if ($user->bolehKelolaPegawai()) {
+            // Unit kerja (admin bagian, pimpinan & superadmin)
+            if ($user->bolehKelolaPegawai() || $user->lihatSemuaPegawai()) {
                 $hasil->unit = UnitKerja::where('nama', 'like', "%{$q}%")
                     ->orWhere('kode', 'like', "%{$q}%")->limit(10)->get();
             }

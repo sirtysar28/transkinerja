@@ -23,7 +23,7 @@ class User extends Authenticatable
     public const ROLES = [
         self::ROLE_PEGAWAI => 'Pegawai ASN',
         self::ROLE_ATASAN => 'Atasan / Pejabat Penilai',
-        self::ROLE_ADMIN_UNIT => 'Admin Unit Kerja',
+        self::ROLE_ADMIN_UNIT => 'Admin Bagian / Unit Kerja',
         self::ROLE_PIMPINAN => 'Pimpinan',
         self::ROLE_SUPERADMIN => 'Superadmin',
     ];

@@ -49,25 +49,41 @@ class LoginController extends Controller
             ]);
         }
 
-        // Cari user berdasarkan username atau NIP (normalisasi spasi).
+        // Identitas login (username/NIP/email) — normalisasi spasi.
         $identifier = str_replace(' ', '', trim($credentials['login']));
-        $user = User::where('username', $identifier)
-            ->orWhere('nip', $identifier)
-            ->orWhereRaw("REPLACE(nip, ' ', '') = ?", [$identifier])
-            ->first();
 
-        $passwordBenar = $user && Auth::validate(['id' => $user->id, 'password' => $credentials['password']]);
+        $user = null;
+        $passwordBenar = false;
 
-        // ===== Integrasi DigiTrans (Biro OSDMRB) =====
-        // Bila user tidak ada / password lokal tidak cocok, verifikasi ke
-        // database DigiTrans — cocok → akun lokal dibuat/diperbarui otomatis.
-        if (! $passwordBenar && DigitransService::aktif()) {
+        // ===== Integrasi DigiTrans (Biro OSDMRB) — master AKSES LOGIN =====
+        // Saat integrasi aktif, kredensial diverifikasi ke basis data
+        // DigiTrans TERLEBIH DULU — bukan ke simpanan lokal TransKinerja.
+        // Cocok → akun lokal dibuat/diperbarui otomatis; password, NIP, dan
+        // data kepegawaian selalu mengikuti DigiTrans.
+        if (DigitransService::aktif()) {
             $userDigitrans = DigitransService::autentikasi($identifier, $credentials['password']);
             if ($userDigitrans) {
                 $user = $userDigitrans;
                 $passwordBenar = true;
                 AuditService::catat('login-digitrans', 'Autentikasi', "User {$user->username} terverifikasi via basis data DigiTrans.");
             }
+        }
+
+        // Akun TIDAK dikelola DigiTrans (mis. superadmin lokal) atau integrasi
+        // mati → verifikasi password ke basis data lokal TransKinerja.
+        // Akun yang sudah tertaut DigiTrans TIDAK boleh pakai password lokal
+        // lama (bisa dipakai mem-bypass perubahan password di DigiTrans).
+        if (! $passwordBenar) {
+            $wajibDigitrans = DigitransService::aktif() && config('digitrans.login_dari_digitrans');
+
+            $user = User::where('username', $identifier)
+                ->orWhere('nip', $identifier)
+                ->orWhereRaw("REPLACE(nip, ' ', '') = ?", [$identifier])
+                ->first();
+
+            $passwordBenar = ! $wajibDigitrans
+                && $user?->digitrans_id === null
+                && Auth::validate(['id' => $user->id, 'password' => $credentials['password']]);
         }
 
         if (! $passwordBenar) {

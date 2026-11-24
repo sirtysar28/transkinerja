@@ -42,6 +42,9 @@ class PengaturanController extends Controller
             $tabs['smtp'] = ['label' => 'SMTP & Email', 'icon' => 'mail'];
             $tabs['periode'] = ['label' => 'Periode Pelaporan', 'icon' => 'calendar'];
             $tabs['referensi'] = ['label' => 'Referensi', 'icon' => 'list'];
+            // Update 21 Nov 2026 — modul TPP & integrasi E-Presensi/DigiTrans
+            $tabs['tpp'] = ['label' => 'Tunjangan & Uang Makan', 'icon' => 'banknotes'];
+            $tabs['integrasi'] = ['label' => 'Integrasi', 'icon' => 'refresh'];
             $tabs['audit'] = ['label' => 'Audit Log', 'icon' => 'file'];
         }
 
@@ -73,6 +76,20 @@ class PengaturanController extends Controller
                 'mail_from_address' => Pengaturan::get('mail_from_address', config('mail.from.address')),
                 'mail_from_name' => Pengaturan::get('mail_from_name', config('mail.from.name')),
                 'notifikasi_email_aktif' => Pengaturan::get('notifikasi_email_aktif') === '1',
+            ],
+            // Update 21 Nov 2026 — pengaturan kalkulasi tunjangan kinerja & uang makan
+            'tpp' => [
+                'tunkin_bruto' => \App\Services\KehadiranService::tunkinBruto(),
+                'uang_makan' => \App\Services\KehadiranService::uangMakanPerHari(),
+                'um_kode' => implode(',', \App\Services\KehadiranService::kodeUangMakan()),
+                'alpa_persen' => \App\Services\KehadiranService::potonganAlpaPersen(),
+                'tier' => \App\Services\KehadiranService::tierPotongan(),
+            ],
+            'integrasi' => [
+                'digitrans_aktif' => \App\Services\DigitransService::aktif(),
+                'epresensi_baris' => \App\Models\KehadiranTpp::count(),
+                'epresensi_pegawai' => \App\Models\KehadiranTpp::distinct('nip')->count('nip'),
+                'epresensi_terakhir' => \App\Models\AuditLog::where('modul', 'Kehadiran TPP')->where('aksi', 'import')->orderByDesc('created_at')->first()?->created_at,
             ],
         ];
 
@@ -297,5 +314,50 @@ class PengaturanController extends Controller
         AuditService::catat('update', 'Pengaturan', "Mengubah status output {$outputRef->nama}.", OutputRef::class, $outputRef->id);
 
         return back()->withFragment('tab-referensi')->with('sukses', 'Status output diperbarui.');
+    }
+
+    // ---------- Tunjangan Kinerja & Uang Makan (Update 21 Nov 2026) ----------
+    public function tppStore(Request $request)
+    {
+        $d = $request->validate([
+            'tunkin_bruto' => ['required', 'numeric', 'min:0'],
+            'uang_makan' => ['required', 'numeric', 'min:0'],
+            'um_kode' => ['required', 'string', 'max:50'],
+            'alpa_persen' => ['required', 'numeric', 'between:0,100'],
+            'tier' => ['required', 'string'],
+        ], [
+            'tunkin_bruto.required' => 'Besaran tunjangan kinerja bruto wajib diisi.',
+            'uang_makan.required' => 'Besaran uang makan per hari wajib diisi.',
+            'um_kode.required' => 'Kode hari uang makan wajib diisi (mis. H,D).',
+            'alpa_persen.between' => 'Persentase potongan alpa 0–100.',
+        ]);
+
+        // Validasi tier potongan: JSON array [{maks, persen}] — maks terakhir boleh kosong (tanpa batas)
+        $tier = json_decode($d['tier'], true);
+        if (! is_array($tier) || $tier === []) {
+            return back()->withFragment('tab-tpp')->with('gagal', 'Format tingkatan potongan tidak valid.');
+        }
+        foreach ($tier as $t) {
+            if (! isset($t['persen']) || ! is_numeric($t['persen']) || (float) $t['persen'] < 0 || (float) $t['persen'] > 100) {
+                return back()->withFragment('tab-tpp')->with('gagal', 'Setiap tingkatan potongan harus memiliki persentase 0–100.');
+            }
+            if (isset($t['maks']) && $t['maks'] !== '' && $t['maks'] !== null && (! is_numeric($t['maks']) || (int) $t['maks'] < 0)) {
+                return back()->withFragment('tab-tpp')->with('gagal', 'Batas menit tingkatan harus berupa angka ≥ 0 (kosong = tanpa batas).');
+            }
+        }
+
+        $uid = $request->user()->id;
+        Pengaturan::set('tpp_tunkin_bruto', (string) (float) $d['tunkin_bruto'], $uid);
+        Pengaturan::set('tpp_uang_makan', (string) (float) $d['uang_makan'], $uid);
+        Pengaturan::set('tpp_um_kode', strtoupper(preg_replace('/[^A-Z,]+/i', '', $d['um_kode'])), $uid);
+        Pengaturan::set('tpp_potongan_alpa_persen', (string) (float) $d['alpa_persen'], $uid);
+        Pengaturan::set('tpp_potongan_tier', json_encode(array_map(fn ($t) => [
+            'maks' => ($t['maks'] ?? '') === '' || $t['maks'] === null ? null : (int) $t['maks'],
+            'persen' => (float) $t['persen'],
+        ], array_values($tier))), $uid);
+
+        AuditService::catat('update', 'Pengaturan', 'Memperbarui besaran & aturan potongan tunjangan kinerja / uang makan.');
+
+        return back()->withFragment('tab-tpp')->with('sukses', 'Pengaturan tunjangan & uang makan tersimpan. Kalkulasi berikutnya memakai aturan baru.');
     }
 }
