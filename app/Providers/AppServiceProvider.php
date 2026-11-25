@@ -27,6 +27,15 @@ class AppServiceProvider extends ServiceProvider
     {
         Carbon::setLocale(config('app.locale', 'id'));
 
+        // Temuan 24 Nov 2026 — jaring pengaman zona waktu WIB (GMT+7):
+        // bila server produksi masih memakai konfigurasi ter-cache lama yang ber-UTC
+        // dan .env tidak menetapkan APP_TIMEZONE secara eksplisit, paksa Asia/Jakarta
+        // agar jam presensi/OTP/audit tidak lagi menampilkan UTC+0.
+        if (! env('APP_TIMEZONE') && config('app.timezone') === 'UTC') {
+            config(['app.timezone' => 'Asia/Jakarta']);
+            date_default_timezone_set('Asia/Jakarta');
+        }
+
         // Konfigurasi SMTP dinamis dari halaman Pengaturan (superadmin).
         // Aman dijalankan saat instalasi awal/migrasi — bila tabel belum siap, dilewati.
         try {

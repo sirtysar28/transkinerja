@@ -12,9 +12,11 @@
 
 <div class="grid md:grid-cols-3 gap-4">
     <div class="card p-6 md:col-span-1 flex flex-col items-center justify-center text-center bg-gradient-to-br from-navy-900 to-navy-800 !border-0">
-        <p class="text-navy-200 text-xs font-semibold uppercase tracking-widest">{{ now()->translatedFormat('l') }}</p>
-        <p class="text-4xl font-extrabold text-white mt-1">{{ now()->format('H:i') }}</p>
-        <p class="text-navy-300 text-xs mt-1">{{ now()->translatedFormat('d F Y') }}</p>
+        {{-- Jam WIB (UTC+7) — temuan 24 Nov 2026: jam dihitung ulang di browser dengan
+             zona waktu dipatok Asia/Jakarta sehingga selalu GMT+7 apa pun konfigurasi server. --}}
+        <p class="text-navy-200 text-xs font-semibold uppercase tracking-widest" data-hari-wib>{{ now()->translatedFormat('l') }}</p>
+        <p class="text-4xl font-extrabold text-white mt-1" data-jam-wib>{{ now()->format('H:i') }} WIB</p>
+        <p class="text-navy-300 text-xs mt-1" data-tanggal-wib>{{ now()->translatedFormat('d F Y') }}</p>
 
         <div class="mt-6 w-full space-y-2.5">
             <div class="flex justify-between text-xs bg-white/10 rounded-xl px-4 py-2.5">

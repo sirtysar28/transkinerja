@@ -1,6 +1,11 @@
 <div class="grid lg:grid-cols-3 gap-6 items-start">
     <div class="card lg:col-span-2">
-        <div class="card-header"><p class="card-title">Daftar Periode</p></div>
+        <div class="card-header">
+            <p class="card-title">Daftar Periode</p>
+            @unless ($isSuperadmin ?? false)
+                <span class="text-[11px] text-slate-400">hanya lihat — pengelolaan oleh Superadmin</span>
+            @endunless
+        </div>
         @if ($periode->isNotEmpty())
             {{-- Tabel periode — hanya tablet/desktop --}}
             <div class="table-wrap hidden md:block">
@@ -22,13 +27,17 @@
                                 @endif
                             </td>
                             <td>
-                                <form action="{{ route('pengaturan.periode.toggle', $p) }}" method="POST" class="flex justify-end"
-                                      data-confirm="{{ $p->is_aktif ? 'Nonaktifkan periode ini?' : 'Jadikan periode ini sebagai periode aktif? Periode aktif lain akan dinonaktifkan.' }}">
-                                    @csrf
-                                    <button class="{{ $p->is_aktif ? 'btn-ghost btn-sm text-rose-500' : 'btn-secondary btn-sm' }}">
-                                        {{ $p->is_aktif ? 'Nonaktifkan' : 'Aktifkan' }}
-                                    </button>
-                                </form>
+                                @if (($isSuperadmin ?? true))
+                                    <form action="{{ route('pengaturan.periode.toggle', $p) }}" method="POST" class="flex justify-end"
+                                          data-confirm="{{ $p->is_aktif ? 'Nonaktifkan periode ini?' : 'Jadikan periode ini sebagai periode aktif? Periode aktif lain akan dinonaktifkan.' }}">
+                                        @csrf
+                                        <button class="{{ $p->is_aktif ? 'btn-ghost btn-sm text-rose-500' : 'btn-secondary btn-sm' }}">
+                                            {{ $p->is_aktif ? 'Nonaktifkan' : 'Aktifkan' }}
+                                        </button>
+                                    </form>
+                                @else
+                                    <span class="text-slate-300">—</span>
+                                @endif
                             </td>
                         </tr>
                     @endforeach
@@ -55,13 +64,15 @@
                                 Buka {{ $p->tanggal_buka->translatedFormat('d M Y') }} · Tutup {{ $p->tanggal_tutup->translatedFormat('d M Y') }}
                             </p>
                         </div>
-                        <form action="{{ route('pengaturan.periode.toggle', $p) }}" method="POST" class="shrink-0"
-                              data-confirm="{{ $p->is_aktif ? 'Nonaktifkan periode ini?' : 'Jadikan periode ini sebagai periode aktif? Periode aktif lain akan dinonaktifkan.' }}">
-                            @csrf
-                            <button class="{{ $p->is_aktif ? 'btn-ghost btn-sm !px-3 !text-rose-500' : 'btn-secondary btn-sm !px-3' }}">
-                                {{ $p->is_aktif ? 'Nonaktifkan' : 'Aktifkan' }}
-                            </button>
-                        </form>
+                        @if (($isSuperadmin ?? true))
+                            <form action="{{ route('pengaturan.periode.toggle', $p) }}" method="POST" class="shrink-0"
+                                  data-confirm="{{ $p->is_aktif ? 'Nonaktifkan periode ini?' : 'Jadikan periode ini sebagai periode aktif? Periode aktif lain akan dinonaktifkan.' }}">
+                                @csrf
+                                <button class="{{ $p->is_aktif ? 'btn-ghost btn-sm !px-3 !text-rose-500' : 'btn-secondary btn-sm !px-3' }}">
+                                    {{ $p->is_aktif ? 'Nonaktifkan' : 'Aktifkan' }}
+                                </button>
+                            </form>
+                        @endif
                     </div>
                 @endforeach
             </div>
@@ -72,6 +83,7 @@
         @endif
     </div>
 
+    @if (($isSuperadmin ?? true))
     <div class="card p-6 lg:sticky lg:top-24">
         <p class="card-title mb-4">Tambah Periode</p>
         <form action="{{ route('pengaturan.periode.store') }}" method="POST" class="space-y-4">
@@ -114,4 +126,5 @@
             <button class="btn-primary w-full"><x-icon name="plus" class="w-4 h-4"/> Tambah Periode</button>
         </form>
     </div>
+    @endif
 </div>

@@ -373,6 +373,20 @@
         </div>
     </div>
 
+    {{-- Periode pelaporan aktif — tombol "Kelola Periode" hanya untuk admin bagian & superadmin --}}
+    @if ($periodeAktif)
+        <div class="card border-navy-100 bg-navy-50/50">
+            <div class="px-4 sm:px-5 py-4 flex flex-wrap items-center gap-3 text-sm">
+                <x-icon name="calendar" class="w-5 h-5 text-navy-500"/>
+                <p class="flex-1 min-w-[200px] text-navy-800">
+                    Periode pelaporan aktif: <span class="font-bold">{{ $periodeAktif->label() }}</span>
+                    ({{ $periodeAktif->tanggal_buka->translatedFormat('d M Y') }} — {{ $periodeAktif->tanggal_tutup->translatedFormat('d M Y') }})
+                </p>
+                <a href="{{ route('pengaturan.index', ['tab' => 'periode']) }}" class="btn-secondary btn-sm">Kelola Periode</a>
+            </div>
+        </div>
+    @endif
+
 {{-- ========================= ADMIN PUSAT ========================= --}}
 @else
     <div class="grid grid-cols-1 min-[420px]:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
@@ -472,6 +486,8 @@
         </div>
     </div>
 
+    {{-- Periode pelaporan aktif — PEGAWAI/PIMPINAN tidak melihat tombol "Kelola Periode"
+       (temuan 24 Nov 2026): hanya Superadmin yang mengelola periode pelaporan. --}}
     @if ($periodeAktif)
         <div class="card border-navy-100 bg-navy-50/50">
             <div class="px-4 sm:px-5 py-4 flex flex-wrap items-center gap-3 text-sm">
@@ -480,7 +496,9 @@
                     Periode pelaporan aktif: <span class="font-bold">{{ $periodeAktif->label() }}</span>
                     ({{ $periodeAktif->tanggal_buka->translatedFormat('d M Y') }} — {{ $periodeAktif->tanggal_tutup->translatedFormat('d M Y') }})
                 </p>
-                <a href="{{ route('pengaturan.index', ['tab' => 'periode']) }}" class="btn-secondary btn-sm">Kelola Periode</a>
+                @if ($u->isAdminPusat())
+                    <a href="{{ route('pengaturan.index', ['tab' => 'periode']) }}" class="btn-secondary btn-sm">Kelola Periode</a>
+                @endif
             </div>
         </div>
     @endif

@@ -27,6 +27,10 @@ class PengaturanController extends Controller
         $user = $request->user();
         $isSuperadmin = $user->role === User::ROLE_SUPERADMIN;
 
+        // Temuan 24 Nov 2026 — tab Periode dapat dilihat oleh admin bagian (read-only);
+        // menambah/mengaktifkan periode tetap otoritas Superadmin.
+        $bolehLihatPeriode = in_array($user->role, [User::ROLE_ADMIN_UNIT, User::ROLE_SUPERADMIN], true);
+
         $tab = $request->query('tab', 'profil');
 
         // Tab lama "akses" telah menjadi menu sendiri — arahkan penanda lama ke sana.
@@ -40,7 +44,11 @@ class PengaturanController extends Controller
         if ($isSuperadmin) {
             $tabs['otp'] = ['label' => 'OTP & Keamanan', 'icon' => 'shield'];
             $tabs['smtp'] = ['label' => 'SMTP & Email', 'icon' => 'mail'];
+        }
+        if ($bolehLihatPeriode) {
             $tabs['periode'] = ['label' => 'Periode Pelaporan', 'icon' => 'calendar'];
+        }
+        if ($isSuperadmin) {
             $tabs['referensi'] = ['label' => 'Referensi', 'icon' => 'list'];
             // Update 21 Nov 2026 — modul TPP & integrasi E-Presensi/DigiTrans
             $tabs['tpp'] = ['label' => 'Tunjangan & Uang Makan', 'icon' => 'banknotes'];
@@ -53,6 +61,7 @@ class PengaturanController extends Controller
             'tabAktif' => array_key_exists($tab, $tabs) ? $tab : 'profil',
             'tabs' => $tabs,
             'isSuperadmin' => $isSuperadmin,
+            'bolehLihatPeriode' => $bolehLihatPeriode,
             'periode' => null,
             'taskTypes' => null,
             'outputs' => null,
@@ -94,7 +103,6 @@ class PengaturanController extends Controller
         ];
 
         if ($isSuperadmin) {
-            $data['periode'] = PeriodeLaporan::orderByDesc('tahun')->orderByDesc('bulan')->paginate(10)->withQueryString();
             $data['taskTypes'] = TaskType::orderBy('kode')->get();
             $data['outputs'] = OutputRef::orderBy('nama')->get();
 
@@ -113,6 +121,11 @@ class PengaturanController extends Controller
             $data['otp']['tanpaEmail'] = User::where('is_aktif', true)
                 ->where(fn ($q) => $q->whereNull('email')->orWhere('email', ''))
                 ->count();
+        }
+
+        // Daftar periode dibaca admin bagian & superadmin (kunci tombol kelola tetap Superadmin).
+        if ($bolehLihatPeriode) {
+            $data['periode'] = PeriodeLaporan::orderByDesc('tahun')->orderByDesc('bulan')->paginate(10)->withQueryString();
         }
 
         return view('pengaturan.index', $data);

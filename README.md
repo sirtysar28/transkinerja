@@ -88,8 +88,37 @@ tests/Feature/            # 12 uji otomatis (login+captcha, alur persetujuan, RB
 ## Pengujian
 
 ```bash
-php artisan test   # 63 test, 387 assertions
+php artisan test   # 69 test, 419 assertions
 ```
+
+### Pembaruan 25 November 2026 (dokumen "temuan-transkinerja-24-Nov" + data absensi Oktober per unit kerja)
+
+1. **Tombol "Kelola Periode" dibatasi peran** (temuan 1) — tombol pada dashboard kini hanya tampil
+   untuk **admin bagian (admin unit) & superadmin**; Pegawai/Atasan/Pimpinan tetap melihat info periode
+   aktif tanpa tombol. Admin bagian dapat membuka tab Pengaturan → Periode Pelaporan secara **hanya lihat**
+   (tombol tambah/aktifkan periode tetap otoritas Superadmin).
+2. **Jam presensi WIB (UTC+7)** (temuan 2) — jam besar halaman `/presensi` dihitung ulang di browser dengan
+   zona waktu **dipatok `Asia/Jakarta`** (detik berjalan), sehingga selalu GMT+7 berapa pun konfigurasi
+   server/zona pengunjung. Ditambah jaring pengaman di `AppServiceProvider`: bila konfigurasi ter-cache
+   lama masih `UTC` dan `.env` tidak menetapkan `APP_TIMEZONE`, aplikasi memaksa `Asia/Jakarta`.
+   > Pasca-deploy: jalankan `php artisan optimize:clear && php artisan config:cache` agar konfigurasi
+   > zona waktu baru diambil server (penyebab jam UTC di produksi adalah config cache lama).
+3. **Import kehadiran makin toleran terhadap format rekap unit kerja** —
+   - membaca **semua sheet** (contoh berkas Banjarmasin berisi sheet PNS + PPPK);
+   - baris lanjutan sel gabungan tanpa Nama/NIP (format BPPMT Pekanbaru) mewarisi pegawai baris sebelumnya;
+   - filter **bulan/tahun periode** dari halaman (form import mengirim bulan/tahun) — blok sisa bulan lain
+     pada berkas kerja unit (Januari/September/2024-2025) otomatis dibuang;
+   - dedup baris ganda satu tanggal (blok salin-tempel) — dipilih baris paling informatif;
+   - batas memori dinaikkan otomatis (berkas .xlsx banyak-format);
+   - pemetaan unit memakai **kata utuh** (bugfix: unit "Itjen" pernah nyasar ke "Ditjen PEMK"
+     karena substring), plus alias: Setjen → Sekretariat Jenderal Kementerian Transmigrasi,
+     Balai Denpasar → BPPMT Denpasar, BPPMT PKU' → BPPMT Pekanbaru;
+   - kolom KET berisi angka potongan ("0,5") tidak lagi tercatat sebagai keterangan.
+4. **Bugfix migrasi zona waktu** — nama tabel `kehadiran_tpp`/`perhitungan_tpp` (sebelumnya salah tik
+   `kehadiran_tpps`/`perhitungan_tpps` sehingga kolom timestamps kedua tabel tak ikut digeser).
+5. **Data absensi Oktober 2026 dimuat** dari 8 berkas rekap unit kerja (Setjen, Ditjen PPKTrans, Itjen,
+   Ditjen PEMT, BPPMT Denpasar/Pekanbaru, BBPPMT Yogyakarta, BPPMT Banjarmasin): **651 pegawai,
+   14.322 baris harian**, 8 unit terpetakan; kalkulasi tunjangan & uang makan Oktober ikut dihitung.
 
 ### Pembaruan 23 November 2026 (keluhan WhatsApp + dokumen "temuan transkinerja 23 Nov 2026")
 

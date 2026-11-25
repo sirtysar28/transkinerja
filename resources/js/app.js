@@ -12,7 +12,37 @@ document.addEventListener('DOMContentLoaded', () => {
     initTabs();
     initMultiCheckFilters();
     initStatCards();
+    initJamWib();
 });
+
+/* ---------- Jam WIB (Asia/Jakarta, GMT+7) — dipakai halaman Presensi ----------
+   Zona waktu dipatok ke Asia/Jakarta di browser (bukan zona perangkat/server)
+   sehingga tampilan selalu WIB. Temuan 24 Nov 2026. */
+function initJamWib() {
+    const jam = document.querySelector('[data-jam-wib]');
+    if (!jam || !('Intl' in window)) return;
+    const hari = document.querySelector('[data-hari-wib]');
+    const tanggal = document.querySelector('[data-tanggal-wib]');
+
+    const fJam = new Intl.DateTimeFormat('id-ID', {
+        timeZone: 'Asia/Jakarta', hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23',
+    });
+    const fHari = new Intl.DateTimeFormat('id-ID', { timeZone: 'Asia/Jakarta', weekday: 'long' });
+    const fTanggal = new Intl.DateTimeFormat('id-ID', {
+        timeZone: 'Asia/Jakarta', day: '2-digit', month: 'long', year: 'numeric',
+    });
+
+    const perbarui = () => {
+        const kini = new Date();
+        const bagian = fJam.formatToParts(kini);
+        const dua = (t) => bagian.find((p) => p.type === t)?.value ?? '00';
+        jam.textContent = `${dua('hour')}:${dua('minute')}:${dua('second')} WIB`;
+        if (hari) hari.textContent = fHari.format(kini);
+        if (tanggal) tanggal.textContent = fTanggal.format(kini);
+    };
+    perbarui();
+    setInterval(perbarui, 1000);
+}
 
 /* ---------- Kartu statistik: angka berhitung (count-up) saat terlihat ---------- */
 function initStatCards() {

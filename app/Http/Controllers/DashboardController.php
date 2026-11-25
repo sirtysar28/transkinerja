@@ -181,6 +181,7 @@ class DashboardController extends Controller
         return [
             'tipe' => 'admin_unit',
             'unit' => $unit,
+            'periodeAktif' => PeriodeLaporan::where('is_aktif', true)->first(),
             'pegawai' => $pegawai,
             'totalKegiatan' => $totalKegiatan,
             'menunggu' => $menunggu,

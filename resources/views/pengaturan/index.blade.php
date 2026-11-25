@@ -28,9 +28,13 @@
         <div id="tab-smtp" class="tab-pane {{ $tabAktif === 'smtp' ? '' : 'hidden' }}">
             @include('pengaturan.sections.smtp')
         </div>
+    @endif
+    @if ($bolehLihatPeriode ?? $isSuperadmin)
         <div id="tab-periode" class="tab-pane {{ $tabAktif === 'periode' ? '' : 'hidden' }}">
             @include('pengaturan.sections.periode')
         </div>
+    @endif
+    @if ($isSuperadmin)
         <div id="tab-referensi" class="tab-pane {{ $tabAktif === 'referensi' ? '' : 'hidden' }}">
             @include('pengaturan.sections.referensi')
         </div>

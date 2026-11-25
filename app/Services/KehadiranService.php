@@ -8,6 +8,7 @@ use App\Models\PerhitunganTpp;
 use App\Models\UnitKerja;
 use Carbon\Carbon;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Layanan Modul Kehadiran & Kalkulasi TPP (Update 21 November 2026):
@@ -36,6 +37,14 @@ class KehadiranService
         'plgcepat' => 'plg_cepat',
         'unitkerja' => 'unit',
         'unit' => 'unit',
+    ];
+
+    /** Alias nama unit pendek pada berkas rekap → nama unit master baku. */
+    private const UNIT_ALIAS = [
+        'setjen' => 'Sekretariat Jenderal Kementerian Transmigrasi',
+        'balai denpasar' => 'BPPMT Denpasar',
+        'bppmt pku' => 'BPPMT Pekanbaru',
+        'bppmt pku barat' => 'BPPMT Pekanbaru',
     ];
 
     // ---------- Pengaturan kalkulasi (default bila belum diatur Superadmin) ----------
@@ -112,102 +121,192 @@ class KehadiranService
     /**
      * Baca berkas Excel rekapitulasi kehadiran (.xls/.xlsx) hasil E-Presensi.
      * Mengembalikan [baris => array atribut, kesalahan => array string].
-     * Toleran: baris header dapat berulang per blok pegawai, waktu dapat berupa
-     * pecahan hari Excel ("0,3125" = 07:30) atau teks "07:30", tanggal serial
-     * (46296 = 2026-10-01) atau teks, dan kode D/CT/S/A/TB/CB/CM/CAP pada kolom
-     * check-in/out dikenali sebagai status kehadiran.
+     *
+     * Toleran terhadap aneka format rekap per unit kerja (Update 25 Nov 2026):
+     * - SEMUA sheet dibaca (mis. berkas Banjarmasin berisi sheet PNS + PPPK);
+     * - baris header dapat berulang per blok pegawai / per bagian ("Setditjen" dll.);
+     * - sel gabungan: baris lanjutan tanpa Nama/NIP (file BPPMT Pekanbaru) otomatis
+     *   mewarisi pegawai pada baris sebelumnya;
+     * - waktu dapat berupa pecahan hari Excel ("0,3125" = 07:30) atau teks "07:30",
+     *   tanggal serial (46296 = 2026-10-01), "01/10/2026", atau "01-Oct-26";
+     * - kode D/CT/S/A/TB/CB/CM/CAP/R pada kolom check-in/out dikenali;
+     * - NIP salah ketik beda digit akhir pada satu pegawai dirapikan (modal NIP).
+     *
+     * $bulan/$tahun (opsional): hanya baris pada periode tsb yang diambil — berkas
+     * rekap unit kerja sering menyimpan sisa blok data bulan/bulan-tahun lama
+     * (contoh: file Pekanbaru memuat blok Januari, PPKTrans memuat blok 2024-2025).
      */
-    public static function bacaExcel(string $path): array
+    public static function bacaExcel(string $path, ?int $bulan = null, ?int $tahun = null): array
     {
         $kesalahan = [];
         $baris = [];
 
+        // Berkas .xlsx rekap dengan banyak sel berformat dapat melewati batas
+        // memori default PHP (contoh: rekap Banjarmasin ~0,5 juta sel berformat).
+        try { @set_time_limit(600); } catch (\Throwable) {}
+        self::naikkanBatasMemori('512M');
+
         try {
             $reader = \PhpOffice\PhpSpreadsheet\IOFactory::createReaderForFile($path);
             $reader->setReadDataOnly(true);
-            // Nilai mentah (bukan terformat) agar tanggal/waktu tetap angka serial Excel
-            $rows = $reader->load($path)->getActiveSheet()->toArray(null, false, true, true);
+            $spreadsheet = $reader->load($path);
         } catch (\Throwable $e) {
             return [[], ['Berkas tidak dapat dibaca sebagai Excel: '.$e->getMessage()]];
         }
 
-        // Peta kolom per baris header (header dapat berulang antar blok pegawai)
-        $kolom = null;
         $bakuLabel = fn ($t) => strtolower(preg_replace('/[^a-z0-9]+/i', '', (string) $t));
 
-        foreach ($rows as $row) {
-            $norm = [];
-            foreach ($row as $key => $val) {
-                if ($val !== null && trim((string) $val) !== '') {
-                    $label = $bakuLabel($val);
-                    if (isset(self::HEADER_MAP[$label])) {
-                        $norm[self::HEADER_MAP[$label]] = $key;
+        foreach (range(0, $spreadsheet->getSheetCount() - 1) as $idxSheet) {
+            // Peta kolom per baris header (header dapat berulang antar blok pegawai)
+            $kolom = null;
+            $namaTerakhir = null;
+            $nipTerakhir = null;
+            $unitTerakhir = null;
+
+            // Nilai mentah (bukan terformat) agar tanggal/waktu tetap angka serial Excel
+            foreach ($spreadsheet->getSheet($idxSheet)->toArray(null, false, true, true) as $row) {
+                $norm = [];
+                foreach ($row as $key => $val) {
+                    if ($val !== null && trim((string) $val) !== '') {
+                        $label = $bakuLabel($val);
+                        if (isset(self::HEADER_MAP[$label])) {
+                            $norm[self::HEADER_MAP[$label]] = $key;
+                        }
                     }
                 }
-            }
-            // Baris header valid: minimal ada Nama, NIP/NIK & Tanggal
-            if (isset($norm['nama'], $norm['nip'], $norm['tanggal'])) {
-                $kolom = $norm;
-                continue;
-            }
-            if ($kolom === null) {
-                continue; // belum menemukan header (kop dll.) — lewati
-            }
+                // Baris header valid: minimal ada Nama, NIP/NIK & Tanggal
+                if (isset($norm['nama'], $norm['nip'], $norm['tanggal'])) {
+                    $kolom = $norm;
+                    continue;
+                }
+                if ($kolom === null) {
+                    continue; // belum menemukan header (kop/legenda) — lewati
+                }
 
-            $ambil = fn (string $k) => $kolom[$k] ?? null ? ($row[$kolom[$k]] ?? null) : null;
+                $ambil = fn (string $k) => $kolom[$k] ?? null ? ($row[$kolom[$k]] ?? null) : null;
 
-            $nama = trim((string) ($ambil('nama') ?? ''));
-            $nip = self::normNip($ambil('nip'));
-            $tanggal = self::keTanggal($ambil('tanggal'));
-            if ($nama === '' || $nip === null || $tanggal === null) {
-                continue; // baris kosong / catatan kaki / tanpa tanggal — bukan data harian
+                $nama = trim((string) ($ambil('nama') ?? ''));
+                $nip = self::normNip($ambil('nip'));
+                $tanggal = self::keTanggal($ambil('tanggal'));
+
+                // Sel gabungan vertikal: baris data tanpa Nama/NIP mewarisi pegawai
+                // terakhir yang terlihat pada sheet ini (format berkas BPPMT Pekanbaru).
+                if ($tanggal !== null) {
+                    if ($nama === '' && $namaTerakhir !== null) {
+                        $nama = $namaTerakhir;
+                    }
+                    if ($nip === null && $nipTerakhir !== null) {
+                        $nip = $nipTerakhir;
+                    }
+                }
+                if ($nama !== '' && $nip !== null) {
+                    $namaTerakhir = $nama;
+                    $nipTerakhir = $nip;
+                }
+                if ($nama === '' || $nip === null || $tanggal === null) {
+                    continue; // baris kosong / catatan kaki / legenda — bukan data harian
+                }
+
+                $unit = trim((string) ($ambil('unit') ?? ''));
+                if ($unit === '') {
+                    $unit = $unitTerakhir ?? '-';
+                } else {
+                    $unitTerakhir = $unit;
+                }
+                $unit = self::normUnit($unit) ?: '-';
+
+                $kodeIn = strtoupper(trim((string) ($ambil('check_in') ?? '')));
+                $kodeOut = strtoupper(trim((string) ($ambil('check_out') ?? '')));
+                $ket = trim((string) ($ambil('ket') ?? ''));
+
+                $kode = 'H';
+                $keterangan = [];
+                // Keterangan hanya teks bebas — bukan angka potongan ("0,5"/"1,5%")
+                if ($ket !== '' && ! is_numeric(str_replace(',', '.', $ket)) && ! preg_match('/^[\d,.%\s]+$/', $ket)) {
+                    $keterangan[] = $ket;
+                }
+
+                // Kode status pada kolom check-in (mis. "D", "CT", "A") sesuai legenda rekap
+                if ($kodeIn !== '' && ! is_numeric(str_replace(',', '.', $kodeIn)) && isset(KehadiranTpp::KODE[$kodeIn])) {
+                    $kode = $kodeIn;
+                }
+                // Kode "R" (rapat) pada check-out hanya menjadi keterangan
+                if (in_array($kodeOut, ['R', 'RAPAT'], true)) {
+                    $keterangan[] = 'Rapat';
+                } elseif ($kodeOut !== '' && ! is_numeric(str_replace(',', '.', $kodeOut)) && isset(KehadiranTpp::KODE[$kodeOut]) && $kode === 'H') {
+                    $kode = $kodeOut;
+                }
+
+                $atr = [
+                    'nip' => $nip,
+                    'nama' => self::normNama($nama),
+                    'tanggal' => $tanggal->format('Y-m-d'),
+                    'bulan' => (int) $tanggal->format('n'),
+                    'tahun' => (int) $tanggal->format('Y'),
+                    'unit_kerja' => mb_substr($unit, 0, 100),
+                    'jam_masuk_jadwal' => self::keJam($ambil('jam_masuk')),
+                    'jam_pulang_jadwal' => self::keJam($ambil('jam_pulang')),
+                    'check_in' => $kode === 'H' ? self::keJam($ambil('check_in')) : null,
+                    'check_out' => $kode === 'H' ? self::keJam($ambil('check_out')) : null,
+                    'kode' => $kode,
+                    'keterangan' => mb_substr(implode('; ', array_unique(array_filter($keterangan))), 0, 100) ?: null,
+                ];
+                self::derivasi($atr);
+                // Buang blok sisa bulan/tahun lain pada berkas kerja unit
+                if (($bulan !== null && $atr['bulan'] !== $bulan) || ($tahun !== null && $atr['tahun'] !== $tahun)) {
+                    continue;
+                }
+                $baris[] = $atr;
             }
-
-            $unit = trim((string) ($ambil('unit') ?? '')) ?: '-';
-            $kodeIn = strtoupper(trim((string) ($ambil('check_in') ?? '')));
-            $kodeOut = strtoupper(trim((string) ($ambil('check_out') ?? '')));
-            $ket = trim((string) ($ambil('ket') ?? ''));
-
-            $kode = 'H';
-            $keterangan = [];
-            if ($ket !== '' && ! is_numeric($ket)) {
-                $keterangan[] = $ket;
-            }
-
-            // Kode status pada kolom check-in (mis. "D", "CT", "A") sesuai legenda rekap
-            if ($kodeIn !== '' && ! is_numeric(str_replace(',', '.', $kodeIn)) && isset(KehadiranTpp::KODE[$kodeIn])) {
-                $kode = $kodeIn;
-            }
-            // Kode "R" (rapat) pada check-out hanya menjadi keterangan
-            if (in_array($kodeOut, ['R', 'RAPAT'], true)) {
-                $keterangan[] = 'Rapat';
-            } elseif ($kodeOut !== '' && ! is_numeric(str_replace(',', '.', $kodeOut)) && isset(KehadiranTpp::KODE[$kodeOut]) && $kode === 'H') {
-                $kode = $kodeOut;
-            }
-
-            $atr = [
-                'nip' => $nip,
-                'nama' => self::normNama($nama),
-                'tanggal' => $tanggal->format('Y-m-d'),
-                'bulan' => (int) $tanggal->format('n'),
-                'tahun' => (int) $tanggal->format('Y'),
-                'unit_kerja' => mb_substr($unit, 0, 100),
-                'jam_masuk_jadwal' => self::keJam($ambil('jam_masuk')),
-                'jam_pulang_jadwal' => self::keJam($ambil('jam_pulang')),
-                'check_in' => $kode === 'H' ? self::keJam($ambil('check_in')) : null,
-                'check_out' => $kode === 'H' ? self::keJam($ambil('check_out')) : null,
-                'kode' => $kode,
-                'keterangan' => mb_substr(implode('; ', array_unique(array_filter($keterangan))), 0, 100) ?: null,
-            ];
-            self::derivasi($atr);
-            $baris[] = $atr;
         }
 
+        $spreadsheet->disconnectWorksheets();
+
         if ($baris === [] && $kesalahan === []) {
-            $kesalahan[] = 'Tidak ada baris data kehadiran yang dikenali. Pastikan berkas merupakan rekap E-Presensi dengan kolom Nama, NIP/NIK dan Tanggal.';
+            $periode = $bulan !== null ? \App\Models\PeriodeLaporan::namaBulan($bulan).($tahun !== null ? ' '.$tahun : '') : null;
+            $kesalahan[] = 'Tidak ada baris data kehadiran yang dikenali'.($periode ? " pada periode {$periode}" : '').
+                '. Pastikan berkas merupakan rekap E-Presensi dengan kolom Nama, NIP/NIK dan Tanggal.';
         }
 
         return [self::rapikanNipGanda($baris), $kesalahan];
+    }
+
+    /** Naikkan memory_limit PHP bila masih di bawah target (aman bila sudah lebih besar). */
+    private static function naikkanBatasMemori(string $target): void
+    {
+        $keByte = function (string $v): int {
+            $v = trim($v);
+            if ($v === '' || $v === '-1') {
+                return -1;
+            }
+            $n = (int) $v;
+            $sat = strtolower(substr($v, -1));
+
+            return (int) ($n * match ($sat) {
+                'g' => 1024 ** 3,
+                'm' => 1024 ** 2,
+                'k' => 1024,
+                default => 1,
+            });
+        };
+
+        $sekarang = $keByte((string) ini_get('memory_limit'));
+        $tujuan = $keByte($target);
+        if ($sekarang !== -1 && $sekarang < $tujuan) {
+            @ini_set('memory_limit', $target);
+        }
+    }
+
+    /** Rapikan teks unit kerja: buang spasi ganda & karakter sisa ketik (petik, garis miring). */
+    public static function normUnit(string $teks): string
+    {
+        $teks = trim(preg_replace('/\s+/u', ' ', trim($teks)));
+        $teks = rtrim($teks, " .,;:'\"`\\/");
+        if ($teks === '') {
+            return '';
+        }
+
+        return self::UNIT_ALIAS[mb_strtolower($teks)] ?? $teks;
     }
 
     /**
@@ -266,7 +365,14 @@ class KehadiranService
                 ->whereRaw('lower(unit_kerja) = ?', [$unitBaku])
                 ->delete();
 
-            foreach ($grup as $atr) {
+            // Berkas kerja unit dapat memuat baris ganda pada tanggal yang sama
+            // (blok salin-tempel) — ambil satu yang paling informatif per tanggal:
+            // kode khusus (D/CT/S/…) > hadir dengan jam absen > hadir tanpa jam.
+            $perTanggal = $grup->groupBy('tanggal')->map(fn ($dup) => $dup->reduce(
+                fn ($terbaik, $b) => $terbaik === null || self::skorBaris($b) > self::skorBaris($terbaik) ? $b : $terbaik
+            ))->values();
+
+            foreach ($perTanggal as $atr) {
                 $key = mb_strtolower($atr['unit_kerja']);
                 if (! isset($unitCache[$key])) {
                     $unitCache[$key] = self::unitId($atr['unit_kerja']);
@@ -282,7 +388,18 @@ class KehadiranService
         return ['pegawai' => $perNipBulan->count(), 'baris' => $jmlBaris];
     }
 
-    /** Cari/id unit kerja sesuai teks unit pada file (dibuat bila belum ada). */
+    /** Skor kekayaan informasi satu baris harian (dipakai dedup baris ganda). */
+    private static function skorBaris(array $b): int
+    {
+        return ($b['kode'] !== 'H' ? 4 : 0) + ($b['check_in'] !== null ? 2 : 0) + ($b['check_out'] !== null ? 1 : 0);
+    }
+
+    /** Cari/id unit kerja sesuai teks unit pada file (dibuat bila belum ada).
+     *
+     * Pencocokan bertingkat: nama persis → kode persis → nama mengandung teks
+     * sebagai KATA UTUH (diberi spasi pengaman) — mencegah kekeliruan seperti
+     * unit "Itjen" nyasar ke "Ditjen PEMK" karena substring 'itjen'.
+     */
     public static function unitId(string $teks): ?int
     {
         $baku = mb_strtolower(preg_replace('/\s+/u', ' ', trim($teks)));
@@ -290,9 +407,15 @@ class KehadiranService
             return null;
         }
 
+        // Pengaman kata utuh: "Itjen" tidak boleh cocok dengan "Ditjen PEMK".
+        // Sintaks penambahan spasi mengikuti driver: MySQL (produksi) & SQLite (pengujian).
+        $bungkus = DB::connection()->getDriverName() === 'sqlite'
+            ? "' ' || lower(nama) || ' '"
+            : "CONCAT(' ', lower(nama), ' ')";
+
         $unit = UnitKerja::whereRaw('lower(nama) = ?', [$baku])->first()
             ?? UnitKerja::whereRaw('lower(kode) = ?', [$baku])->first()
-            ?? UnitKerja::whereRaw('lower(nama) like ?', ["%{$baku}%"])->first();
+            ?? UnitKerja::whereRaw("{$bungkus} like ?", ["% {$baku} %"])->first();
 
         if (! $unit) {
             $unit = UnitKerja::create([

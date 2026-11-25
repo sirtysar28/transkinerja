@@ -32,8 +32,8 @@ return new class extends Migration
             'app_notifications' => ['created_at', 'dibaca_at', 'updated_at'],
             'otp_codes' => ['kedaluwarsa_at', 'dipakai_at', 'created_at', 'updated_at'],
             'users' => ['last_login_at', 'created_at', 'updated_at'],
-            'kehadiran_tpps' => ['created_at', 'updated_at'],
-            'perhitungan_tpps' => ['created_at', 'updated_at'],
+            'kehadiran_tpp' => ['created_at', 'updated_at'],
+            'perhitungan_tpp' => ['created_at', 'updated_at'],
             'buku_saku_entris' => ['created_at', 'updated_at'],
         ];
 

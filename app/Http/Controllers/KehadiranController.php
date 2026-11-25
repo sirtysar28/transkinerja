@@ -78,13 +78,20 @@ class KehadiranController extends Controller
     {
         $request->validate([
             'berkas' => ['required', 'file', 'max:10240', 'mimes:xlsx,xls'],
+            'bulan' => ['nullable', 'integer', 'between:1,12'],
+            'tahun' => ['nullable', 'integer', 'min:2020', 'max:2100'],
         ], [
             'berkas.required' => 'Pilih berkas Excel rekap kehadiran terlebih dahulu.',
             'berkas.mimes' => 'Berkas harus berformat .xlsx atau .xls (rekap E-Presensi).',
             'berkas.max' => 'Ukuran berkas maksimal 10 MB.',
         ]);
 
-        [$baris, $kesalahan] = KehadiranService::bacaExcel($request->file('berkas')->getRealPath());
+        // Periode pada halaman (bulan/tahun) ikut dikirim form import: berkas rekap unit
+        // kerja kerap memuat sisa blok bulan lain — hanya baris periode terpilih yang diambil.
+        $bulan = $request->filled('bulan') ? (int) $request->input('bulan') : null;
+        $tahun = $request->filled('tahun') ? (int) $request->input('tahun') : null;
+
+        [$baris, $kesalahan] = KehadiranService::bacaExcel($request->file('berkas')->getRealPath(), $bulan, $tahun);
 
         if ($kesalahan || $baris === []) {
             return back()->with('gagal', 'Import gagal: '.($kesalahan[0] ?? 'tidak ada baris data yang dikenali.'));
@@ -93,7 +100,9 @@ class KehadiranController extends Controller
         try { @set_time_limit(600); } catch (\Throwable) {}
         $hasil = KehadiranService::simpan($baris, $request->user()->id);
 
-        return back()->with('sukses', "Import rekap kehadiran berhasil: {$hasil['pegawai']} pegawai, {$hasil['baris']} baris harian tersimpan. Data pegawai-periode yang sama otomatis diperbarui.");
+        $periodeTeks = $bulan !== null ? 'periode '.\App\Models\PeriodeLaporan::namaBulan($bulan).($tahun !== null ? ' '.$tahun : '') : 'seluruh periode pada berkas';
+
+        return back()->with('sukses', "Import rekap kehadiran berhasil ({$periodeTeks}): {$hasil['pegawai']} pegawai, {$hasil['baris']} baris harian tersimpan. Data pegawai-periode yang sama otomatis diperbarui.");
     }
 
     /** Unduh rekap bulanan sebagai Excel (.xlsx). */
