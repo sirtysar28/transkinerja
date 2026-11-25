@@ -462,6 +462,20 @@ class DigitransService
             }
         }
 
+        // Kolom `name` NOT NULL tanpa default: bila akun DigiTrans belum
+        // ditautkan ke data pegawai (LEFT JOIN → nama NULL), insert gagal
+        // "Field 'name' doesn't have a default value" (Temuan 23 Nov 2026).
+        // Gunakan fallback agar login tetap berhasil; nama otomatis benar
+        // begitu data pegawai ditautkan di DigiTrans (sinkron berikutnya).
+        if (empty($user->name)) {
+            $fallback = self::nilai($akun, 'nama')
+                ?? self::nilai($akun, 'username')
+                ?? $user->username
+                ?? (filter_var($user->email, FILTER_VALIDATE_EMAIL) ? explode('@', $user->email)[0] : null);
+
+            $user->name = $fallback !== null && $fallback !== '' ? $fallback : 'Pengguna DigiTrans';
+        }
+
         // DigiTrans = master status akun: is_active false → nonaktif di TransKinerja
         $kolomAktif = self::pakaiKolom('aktif');
         if ($kolomAktif) {

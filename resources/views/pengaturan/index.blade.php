@@ -4,10 +4,10 @@
 @section('content')
 <div>
     <h1 class="page-title">Pengaturan</h1>
-    <p class="page-sub">Profil akun{{ $isSuperadmin ? ', OTP &amp; keamanan, SMTP &amp; email, periode pelaporan, referensi, dan audit log' : ' Anda' }} — semua dalam satu halaman bertab.</p>
+    <p class="page-sub">Profil akun{{ $isSuperadmin ? ', OTP & keamanan, SMTP & email, periode pelaporan, referensi, dan audit log' : ' Anda' }} — semua dalam satu halaman bertab.</p>
 </div>
 
-<div class="flex gap-1.5 flex-nowrap overflow-x-auto border-b border-slate-200 -mt-2 mb-6 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" data-tabs role="tablist">
+<div class="flex flex-wrap gap-1.5 border-b border-slate-200 -mt-2 mb-6" data-tabs role="tablist">
     @foreach ($tabs as $key => $t)
         <button type="button" role="tab" data-tab="{{ $key }}"
                 class="tab-btn shrink-0 whitespace-nowrap {{ $tabAktif === $key ? 'tab-aktif' : '' }}">

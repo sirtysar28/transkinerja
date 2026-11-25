@@ -36,9 +36,12 @@ class PegawaiController extends Controller
             array_map(fn ($x) => preg_replace('/[^a-z0-9]+/u', '', mb_strtolower((string) $x)), $v)
         ));
 
+        // Cakupan: admin unit dibatasi unitnya sendiri; pimpinan & superadmin melihat semua unit.
+        $lihatSemua = $user->lihatSemuaPegawai();
+
         $query = User::with(['unitKerja', 'atasan'])
             ->where('is_aktif', true)
-            ->when(! $user->isAdminPusat(), fn ($qq) => $qq->where('unit_kerja_id', $user->unit_kerja_id))
+            ->when(! $lihatSemua, fn ($qq) => $qq->where('unit_kerja_id', $user->unit_kerja_id))
             ->when($q, fn ($qq) => $qq->where(fn ($w) => $w
                 ->where('name', 'like', "%{$q}%")
                 ->orWhere('nip', 'like', "%{$q}%")
@@ -57,7 +60,7 @@ class PegawaiController extends Controller
         // Opsi dropdown filter — nilai baku dulu, lalu nilai unik dari data yang sudah DINORMALISASI
         // agar varian lama (mis. "Laki-Laki", "P", "LAKI-LAKI") tak memunculkan opsi ganda.
         $cakupan = User::where('is_aktif', true)
-            ->when(! $user->isAdminPusat(), fn ($qq) => $qq->where('unit_kerja_id', $user->unit_kerja_id));
+            ->when(! $lihatSemua, fn ($qq) => $qq->where('unit_kerja_id', $user->unit_kerja_id));
         $distink = fn (string $kolom) => $cakupan->clone()->whereNotNull($kolom)->distinct()->pluck($kolom)->all();
 
         $statusOptions = collect(User::STATUS_PEGAWAI)

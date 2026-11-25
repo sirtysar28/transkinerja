@@ -2,10 +2,13 @@
 @section('title', 'Pegawai & Unit Kerja')
 
 @section('content')
-@php($isPusat = auth()->user()->isAdminPusat())
+@php($user = auth()->user())
+@php($isPusat = $user->isAdminPusat())
+@php($lihatSemua = $user->lihatSemuaPegawai())
+@php($bolehKelola = $user->bolehKelolaPegawai())
 @php($digitrans = \App\Services\DigitransService::aktif())
 
-@if ($digitrans)
+@if ($digitrans && $bolehKelola)
     <div class="card border-navy-200 bg-navy-50/60">
         <div class="px-4 sm:px-5 py-4 flex flex-wrap items-center gap-3">
             <span class="w-10 h-10 rounded-xl bg-gradient-to-br from-navy-700 to-navy-500 text-white flex items-center justify-center shrink-0"><x-icon name="shield" class="w-5 h-5"/></span>
@@ -24,16 +27,18 @@
 <div class="flex flex-wrap items-end justify-between gap-3">
     <div>
         <h1 class="page-title">Data Pegawai</h1>
-        <p class="page-sub">{{ $isPusat ? 'Manajemen ASN lintas unit kerja' : 'Manajemen ASN unit kerja Anda' }} — {{ $pegawai->total() }} pegawai aktif</p>
+        <p class="page-sub">{{ $lihatSemua ? ($isPusat ? 'Manajemen ASN lintas unit kerja' : 'Data ASN lintas unit kerja (mode pantau)') : 'Manajemen ASN unit kerja Anda' }} — {{ $pegawai->total() }} pegawai aktif</p>
     </div>
-    <div class="flex flex-wrap gap-2 w-full sm:w-auto">
-        <button type="button" data-modal-target="modal-import" class="btn-secondary w-full sm:w-auto justify-center"><x-icon name="upload" class="w-4 h-4"/> Import Excel</button>
-        @if ($digitrans)
-            <span class="btn-primary cursor-default opacity-60 w-full sm:w-auto justify-center" title="Akun baru dibuat di DigiTrans"><x-icon name="plus" class="w-4 h-4"/> Tambah via DigiTrans</span>
-        @else
-            <a href="{{ route('pegawai.create') }}" class="btn-primary w-full sm:w-auto justify-center"><x-icon name="plus" class="w-4 h-4"/> Tambah Pegawai</a>
-        @endif
-    </div>
+    @if ($bolehKelola)
+        <div class="flex flex-wrap gap-2 w-full sm:w-auto">
+            <button type="button" data-modal-target="modal-import" class="btn-secondary w-full sm:w-auto justify-center"><x-icon name="upload" class="w-4 h-4"/> Import Excel</button>
+            @if ($digitrans)
+                <span class="btn-primary cursor-default opacity-60 w-full sm:w-auto justify-center" title="Akun baru dibuat di DigiTrans"><x-icon name="plus" class="w-4 h-4"/> Tambah via DigiTrans</span>
+            @else
+                <a href="{{ route('pegawai.create') }}" class="btn-primary w-full sm:w-auto justify-center"><x-icon name="plus" class="w-4 h-4"/> Tambah Pegawai</a>
+            @endif
+        </div>
+    @endif
 </div>
 
 {{-- Panel hasil import --}}
@@ -69,47 +74,107 @@
     </div>
 @endif
 
-{{-- Modal import Excel --}}
+@if ($bolehKelola)
+{{-- Modal import Excel (desain ulang 23 Nov 2026: langkah ringkas + zona unggah drag & drop) --}}
 <div id="modal-import" class="modal-root hidden">
     <div class="modal-backdrop" data-modal-close></div>
-    <div class="modal-box">
-        <div class="flex items-start justify-between gap-4">
-            <div>
-                <p class="font-bold text-navy-900 text-lg">Import Pegawai dari Excel</p>
-                <p class="text-xs text-slate-500 mt-1">Format sama dengan aplikasi <b>Digitrans / Data Dashboard</b> (kolom NAMA, NIP, STATUS, Jabatan, Es. II/I/III, PANGKAT, GOLONGAN, EMAIL, dll).</p>
+    <div class="modal-box !max-w-lg !p-0 overflow-hidden">
+        {{-- Kepala modal --}}
+        <div class="px-5 sm:px-6 pt-5 pb-4 bg-gradient-to-br from-navy-900 to-navy-700 -mx-0">
+            <div class="flex items-start justify-between gap-4">
+                <div class="flex items-start gap-3.5">
+                    <span class="w-11 h-11 rounded-xl bg-white/10 border border-white/15 text-white flex items-center justify-center shrink-0"><x-icon name="upload" class="w-5 h-5"/></span>
+                    <div>
+                        <p class="font-bold text-white text-lg leading-tight">Import Pegawai dari Excel</p>
+                        <p class="text-[11px] text-navy-200/85 mt-1">Format sama dengan aplikasi <b>Digitrans / Data Dashboard</b> — kolom NAMA, NIP, STATUS, Jabatan, Es. II/I/III, PANGKAT, GOLONGAN, EMAIL, dll.</p>
+                    </div>
+                </div>
+                <button type="button" data-modal-close class="text-navy-200 hover:text-white transition shrink-0" aria-label="Tutup"><x-icon name="x" class="w-5 h-5"/></button>
             </div>
-            <button type="button" data-modal-close class="text-slate-400 hover:text-slate-600"><x-icon name="x" class="w-5 h-5"/></button>
         </div>
-        <div class="mt-4 space-y-3 text-sm">
-            <div class="rounded-xl bg-navy-50/70 border border-navy-100 px-4 py-3 text-xs text-navy-800/80 space-y-1.5">
-                <p>• Berkas <b>“Data Dashboard”</b> instansi dapat diunggah langsung — format kolomnya sudah didukung.</p>
-                <p>• NIP yang sudah terdaftar akan <b>diperbarui</b>, NIP baru akan <b>ditambahkan</b> sebagai Pegawai.</p>
-                <p>• Unit kerja diambil dari kolom <b>Es. II</b> (lalu Es. I, Es. III) dan dibuat otomatis bila belum ada.</p>
-                <p>• Master diisi nama/kode: STATUS (PNS/CPNS/PPPK), PANGKAT &amp; GOLONGAN, LEVEL PENDIDIKAN (SD–S3), Es. II / Es. I (unit baru otomatis dibuat).</p>
-                <p>• Format tanggal fleksibel: <code>12/1/2029</code>, <code>01 April 2028</code>, <code>2024-01-31</code>.</p>
-                <p>• <b>BATAS USIA PENSIUN</b> kosong dihitung otomatis dari BUP (60 th Eselon I/II &amp; Fungsional Madya, selain itu 58 th).</p>
-                <p>• Kolom tambahan didukung: <b>KEMAMPUAN RENANG</b> &amp; <b>KEMAMPUAN BAHASA INGGRIS</b> (Tidak Bisa / Pemula / Menengah / Mahir).</p>
-                <p>• Baris tidak valid dilewati &amp; dilaporkan; baris lain tetap diproses.</p>
-                <p>• Akun baru: username = <b>NIP</b>, password awal = <code>password</code> (ingatkan untuk diganti).</p>
+
+        {{-- Isi modal --}}
+        <div class="px-5 sm:px-6 py-5 space-y-4 max-h-[62vh] overflow-y-auto text-sm">
+            <div class="grid grid-cols-1 gap-2.5">
+                <div class="flex gap-2.5 items-start rounded-xl border border-slate-100 bg-slate-50/60 px-3.5 py-2.5">
+                    <span class="w-6 h-6 rounded-full bg-navy-700 text-white text-[11px] font-bold flex items-center justify-center shrink-0 mt-0.5">1</span>
+                    <p class="text-xs text-slate-600 leading-relaxed">Unduh template bila belum punya berkas — atau pakai langsung berkas <b>“Data Dashboard”</b> instansi (format kolomnya sudah didukung).</p>
+                </div>
+                <div class="flex gap-2.5 items-start rounded-xl border border-slate-100 bg-slate-50/60 px-3.5 py-2.5">
+                    <span class="w-6 h-6 rounded-full bg-navy-700 text-white text-[11px] font-bold flex items-center justify-center shrink-0 mt-0.5">2</span>
+                    <p class="text-xs text-slate-600 leading-relaxed">NIP yang sudah terdaftar akan <b>diperbarui</b>; NIP baru <b>ditambahkan</b> sebagai Pegawai. Unit kerja diambil dari kolom <b>Es.&nbsp;II</b> (lalu Es.&nbsp;I, Es.&nbsp;III) dan dibuat otomatis bila belum ada.</p>
+                </div>
+                <div class="flex gap-2.5 items-start rounded-xl border border-slate-100 bg-slate-50/60 px-3.5 py-2.5">
+                    <span class="w-6 h-6 rounded-full bg-navy-700 text-white text-[11px] font-bold flex items-center justify-center shrink-0 mt-0.5">3</span>
+                    <p class="text-xs text-slate-600 leading-relaxed">Format tanggal fleksibel (<code>12/1/2029</code>, <code>01 April 2028</code>, <code>2024-01-31</code>); <b>BUP</b> kosong dihitung otomatis; kolom <b>KEMAMPUAN RENANG</b> &amp; <b>BAHASA INGGRIS</b> didukung. Baris tidak valid dilewati &amp; dilaporkan.</p>
+                </div>
                 @unless($isPusat)
-                    <p>• Sebagai Admin Unit, seluruh pegawai import akan masuk ke <b>unit kerja Anda</b>.</p>
+                    <div class="flex gap-2.5 items-start rounded-xl border border-amber-100 bg-amber-50/70 px-3.5 py-2.5">
+                        <span class="w-6 h-6 rounded-full bg-amber-400 text-navy-900 text-[11px] font-bold flex items-center justify-center shrink-0 mt-0.5">!</span>
+                        <p class="text-xs text-amber-800 leading-relaxed">Sebagai Admin Unit, seluruh pegawai import akan masuk ke <b>unit kerja Anda</b>.</p>
+                    </div>
                 @endunless
             </div>
-            <a href="{{ route('pegawai.template') }}" class="btn-secondary btn-sm w-full !justify-center">
-                <x-icon name="download" class="w-4 h-4"/> Unduh Template Excel
+
+            <a href="{{ route('pegawai.template') }}" class="flex items-center justify-between gap-3 rounded-xl border border-navy-100 bg-navy-50/60 px-4 py-3 hover:bg-navy-50 hover:border-navy-200 transition group">
+                <span class="flex items-center gap-3 min-w-0">
+                    <x-icon name="download" class="w-4 h-4 text-navy-600 shrink-0"/>
+                    <span class="text-xs font-semibold text-navy-800 truncate">Unduh Template Excel (.xlsx)</span>
+                </span>
+                <x-icon name="chevron-right" class="w-4 h-4 text-navy-400 group-hover:translate-x-0.5 transition shrink-0"/>
             </a>
+
             <form action="{{ route('pegawai.import') }}" method="POST" enctype="multipart/form-data"
-                  data-confirm="Mulai import sekarang? Pastikan format kolom sesuai template.">
+                  data-confirm="Mulai import sekarang? Pastikan format kolom sesuai template." class="space-y-3">
                 @csrf
-                <label class="label">Pilih Berkas (.xlsx / .xls / .csv, maks 10 MB) <span class="req">*</span></label>
-                <input type="file" name="berkas" required accept=".xlsx,.xls,.csv"
-                       class="block w-full text-sm text-slate-600 file:mr-3 file:py-2.5 file:px-4 file:rounded-xl file:border-0 file:text-sm file:font-semibold file:bg-navy-700 file:text-white hover:file:bg-navy-800 file:cursor-pointer"/>
+                <label class="label !mb-1.5">Unggah berkas <span class="req">*</span></label>
+                <label id="dropzone-import" for="input-berkas-import"
+                       class="flex flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed border-slate-300 bg-slate-50/50 px-4 py-7 text-center cursor-pointer hover:border-navy-400 hover:bg-navy-50/50 transition">
+                    <span class="w-12 h-12 rounded-2xl bg-white border border-slate-200 shadow-sm flex items-center justify-center text-navy-500">
+                        <x-icon name="file" class="w-6 h-6"/>
+                    </span>
+                    <span class="text-[13px] font-semibold text-slate-700 mt-1" id="dropzone-judul">Tarik berkas ke sini atau klik untuk memilih</span>
+                    <span class="text-[11px] text-slate-400">.xlsx / .xls / .csv — maksimal 10 MB</span>
+                    <input id="input-berkas-import" type="file" name="berkas" required accept=".xlsx,.xls,.csv" class="hidden"/>
+                </label>
                 @error('berkas')<p class="error-text mt-1">{{ $message }}</p>@enderror
-                <button class="btn-primary w-full mt-4"><x-icon name="upload" class="w-4 h-4"/> Import Sekarang</button>
+                <button class="btn-primary w-full !py-3"><x-icon name="upload" class="w-4 h-4"/> Import Sekarang</button>
+                <p class="text-[11px] text-slate-400 text-center leading-relaxed">Akun baru: username = <b>NIP</b>, password awal: <code>password</code> — ingatkan pemilik akun untuk segera menggantinya.</p>
             </form>
         </div>
     </div>
 </div>
+
+<script>
+    // Zona unggah: sorot saat drag & tampilkan nama berkas terpilih
+    (function () {
+        const zona = document.getElementById('dropzone-import');
+        const input = document.getElementById('input-berkas-import');
+        const judul = document.getElementById('dropzone-judul');
+        if (!zona || !input) return;
+
+        ['dragenter', 'dragover'].forEach(ev => zona.addEventListener(ev, e => {
+            e.preventDefault(); zona.classList.add('border-navy-500', 'bg-navy-50', 'scale-[1.01]');
+        }));
+        ['dragleave', 'drop'].forEach(ev => zona.addEventListener(ev, e => {
+            e.preventDefault(); zona.classList.remove('border-navy-500', 'bg-navy-50', 'scale-[1.01]');
+        }));
+        zona.addEventListener('drop', e => {
+            if (e.dataTransfer?.files?.length) {
+                input.files = e.dataTransfer.files;
+                input.dispatchEvent(new Event('change'));
+            }
+        });
+        input.addEventListener('change', () => {
+            const nama = input.files?.[0]?.name;
+            if (nama && judul) {
+                judul.textContent = nama;
+                judul.classList.add('text-navy-700');
+            }
+        });
+    })();
+</script>
+@endif
 
 <div class="card p-4">
     <form method="GET" class="flex flex-wrap gap-2.5 items-end" data-no-loader>
@@ -121,7 +186,7 @@
             </div>
         </div>
 
-        @if ($isPusat)
+        @if ($lihatSemua)
             <div>
                 <label class="label">Unit Kerja</label>
                 <x-filter-check name="unit" label="Unit Kerja" :options="$unitList" :selected="$filter['unit'] ?? []" searchable/>
@@ -170,7 +235,7 @@
                     <th>Status / Peran</th>
                     <th>BUP</th>
                     <th>Atasan</th>
-                    <th class="text-right">Aksi</th>
+                    @if ($bolehKelola)<th class="text-right">Aksi</th>@endif
                 </tr>
                 </thead>
                 <tbody>
@@ -199,23 +264,25 @@
                         </td>
                         <td class="text-xs text-slate-600">{{ $p->batas_usia_pensiun?->format('d M Y') ?? '—' }}</td>
                         <td class="text-xs text-slate-500">{{ $p->atasan?->name ?? '—' }}</td>
-                        <td>
-                            <div class="flex justify-end gap-1">
-                                <a href="{{ route('pegawai.edit', $p) }}" class="btn-ghost !p-2" title="Ubah"><x-icon name="edit" class="w-4 h-4"/></a>
-                                @if (! $digitrans || ! $p->digitrans_id)
-                                    <form action="{{ route('pegawai.resetPassword', $p) }}" method="POST" data-confirm="Reset password {{ $p->name }} menjadi 'password'?">
-                                        @csrf
-                                        <button class="btn-ghost !p-2 text-amber-500 hover:!bg-amber-50" title="Reset password"><x-icon name="key" class="w-4 h-4"/></button>
-                                    </form>
-                                @endif
-                                @if ($p->id !== auth()->id() && (! $digitrans || ! $p->digitrans_id))
-                                    <form action="{{ route('pegawai.destroy', $p) }}" method="POST" data-confirm="Nonaktifkan akun {{ $p->name }}? Riwayat data tetap tersimpan.">
-                                        @csrf @method('DELETE')
-                                        <button class="btn-ghost !p-2 text-rose-500 hover:!bg-rose-50" title="Nonaktifkan"><x-icon name="trash" class="w-4 h-4"/></button>
-                                    </form>
-                                @endif
-                            </div>
-                        </td>
+                        @if ($bolehKelola)
+                            <td>
+                                <div class="flex justify-end gap-1">
+                                    <a href="{{ route('pegawai.edit', $p) }}" class="btn-ghost !p-2" title="Ubah"><x-icon name="edit" class="w-4 h-4"/></a>
+                                    @if (! $digitrans || ! $p->digitrans_id)
+                                        <form action="{{ route('pegawai.resetPassword', $p) }}" method="POST" data-confirm="Reset password {{ $p->name }} menjadi 'password'?">
+                                            @csrf
+                                            <button class="btn-ghost !p-2 text-amber-500 hover:!bg-amber-50" title="Reset password"><x-icon name="key" class="w-4 h-4"/></button>
+                                        </form>
+                                    @endif
+                                    @if ($p->id !== auth()->id() && (! $digitrans || ! $p->digitrans_id))
+                                        <form action="{{ route('pegawai.destroy', $p) }}" method="POST" data-confirm="Nonaktifkan akun {{ $p->name }}? Riwayat data tetap tersimpan.">
+                                            @csrf @method('DELETE')
+                                            <button class="btn-ghost !p-2 text-rose-500 hover:!bg-rose-50" title="Nonaktifkan"><x-icon name="trash" class="w-4 h-4"/></button>
+                                        </form>
+                                    @endif
+                                </div>
+                            </td>
+                        @endif
                     </tr>
                 @endforeach
                 </tbody>

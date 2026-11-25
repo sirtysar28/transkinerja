@@ -82,7 +82,8 @@ class Update23OktTest extends TestCase
         $this->actingAs($pimpinan)->get('/laporan?pegawai='.$pegawai->id)->assertOk();
         $this->actingAs($pimpinan)->get('/monitoring')->assertOk();
 
-        // pimpinan tidak masuk menu persetujuan
-        $this->actingAs($pimpinan)->get('/persetujuan')->assertForbidden();
+        // Update 23 Nov 2026: pimpinan kini dapat memantau antrean persetujuan (read-only)
+        // — dahulunya 403, namun dashboard pimpinan justru menautkan ke halaman ini.
+        $this->actingAs($pimpinan)->get('/persetujuan')->assertOk();
     }
 }

@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Auth\LoginController;
+use App\Http\Controllers\Auth\PasswordController;
 use App\Http\Controllers\BukuSakuController;
 use App\Http\Controllers\CaptchaController;
 use App\Http\Controllers\DashboardController;
@@ -36,6 +37,14 @@ Route::middleware('guest')->group(function () {
     Route::post('/login/otp', [LoginController::class, 'verifyOtp'])->middleware('throttle:login')->name('login.otp.verify');
     Route::post('/login/otp/kirim-ulang', [LoginController::class, 'resendOtp'])->middleware('throttle:login')->name('login.otp.resend');
     Route::post('/login/otp/batalkan', [LoginController::class, 'batalkanOtp'])->name('login.otp.batalkan');
+
+    // Lupa password — pulihkan akun via kode OTP ke email terdaftar (Update 23 Nov 2026)
+    Route::get('/lupa-password', [PasswordController::class, 'showLupa'])->name('password.lupa');
+    Route::post('/lupa-password', [PasswordController::class, 'kirimOtp'])->middleware('throttle:login')->name('password.otp');
+    Route::get('/reset-password', [PasswordController::class, 'showReset'])->name('password.reset');
+    Route::post('/reset-password', [PasswordController::class, 'reset'])->middleware('throttle:login')->name('password.reset.simpan');
+    Route::post('/reset-password/kirim-ulang', [PasswordController::class, 'kirimUlang'])->middleware('throttle:login')->name('password.ulang');
+    Route::post('/reset-password/batalkan', [PasswordController::class, 'batalkan'])->name('password.batalkan');
 });
 
 Route::get('/', function () {
@@ -115,32 +124,41 @@ Route::middleware(['auth'])->group(function () {
     Route::get('/laporan/pdf', [LaporanController::class, 'pdf'])->name('laporan.pdf');
     Route::get('/laporan/export', [LaporanController::class, 'export'])->name('laporan.export');
 
-    // Persetujuan (atasan, admin unit, admin pusat)
-    Route::middleware('role:atasan,admin_unit,superadmin')->prefix('persetujuan')->name('persetujuan.')->group(function () {
+    // Persetujuan — pantau antrean & riwayat (atasan, admin unit, pimpinan, superadmin);
+    // aksi menilai/membuka kembali tetap terbatas pada yang berwenang.
+    Route::middleware('role:atasan,admin_unit,pimpinan,superadmin')->prefix('persetujuan')->name('persetujuan.')->group(function () {
         Route::get('/', [PersetujuanController::class, 'index'])->name('index');
         Route::get('/riwayat', [PersetujuanController::class, 'riwayat'])->name('riwayat');
         Route::get('/{persetujuan}', [PersetujuanController::class, 'show'])->name('show');
-        Route::post('/{persetujuan}/setujui', [PersetujuanController::class, 'setujui'])->name('setujui');
-        Route::post('/{persetujuan}/revisi', [PersetujuanController::class, 'revisi'])->name('revisi');
-        Route::post('/{persetujuan}/buka-kembali', [PersetujuanController::class, 'bukaKembali'])->name('bukaKembali');
+
+        Route::middleware('role:atasan,admin_unit,superadmin')->group(function () {
+            Route::post('/{persetujuan}/setujui', [PersetujuanController::class, 'setujui'])->name('setujui');
+            Route::post('/{persetujuan}/revisi', [PersetujuanController::class, 'revisi'])->name('revisi');
+            Route::post('/{persetujuan}/buka-kembali', [PersetujuanController::class, 'bukaKembali'])->name('bukaKembali');
+        });
     });
 
     // Monitoring & analitik (atasan, admin unit, pimpinan, superadmin)
     Route::middleware('role:atasan,admin_unit,pimpinan,superadmin')->get('/monitoring', [MonitoringController::class, 'index'])->name('monitoring.index');
 
-    // Pegawai & unit kerja (admin unit & admin pusat)
+    // Pegawai & unit kerja — pimpinan dapat MEMBACA daftar pegawai (read-only);
+    // kelola (tambah/ubah/nonaktifkan/import) tetap untuk admin unit & superadmin.
+    Route::middleware('role:admin_unit,pimpinan,superadmin')->group(function () {
+        Route::get('/pegawai', [PegawaiController::class, 'index'])->name('pegawai.index');
+    });
+
     Route::middleware('role:admin_unit,superadmin')->group(function () {
         Route::get('/pegawai/template-import', [PegawaiController::class, 'template'])->name('pegawai.template');
-        Route::resource('pegawai', PegawaiController::class)->except(['show']);
+        Route::resource('pegawai', PegawaiController::class)->only(['create', 'store', 'edit', 'update', 'destroy']);
         Route::post('/pegawai/import', [PegawaiController::class, 'import'])->name('pegawai.import');
         Route::post('/pegawai/sinkron-digitrans', [PegawaiController::class, 'sinkronDigitrans'])->name('pegawai.sinkronDigitrans');
         Route::post('/pegawai/{pegawai}/reset-password', [PegawaiController::class, 'resetPassword'])->name('pegawai.resetPassword');
+    });
 
-        Route::middleware('role:superadmin')->group(function () {
-            Route::get('/unit-kerja', [UnitKerjaController::class, 'index'])->name('unit-kerja.index');
-            Route::post('/unit-kerja', [UnitKerjaController::class, 'store'])->name('unit-kerja.store');
-            Route::put('/unit-kerja/{unitKerja}', [UnitKerjaController::class, 'update'])->name('unit-kerja.update');
-        });
+    Route::middleware('role:superadmin')->group(function () {
+        Route::get('/unit-kerja', [UnitKerjaController::class, 'index'])->name('unit-kerja.index');
+        Route::post('/unit-kerja', [UnitKerjaController::class, 'store'])->name('unit-kerja.store');
+        Route::put('/unit-kerja/{unitKerja}', [UnitKerjaController::class, 'update'])->name('unit-kerja.update');
     });
 
     // Manajemen User — daftar & mapping akses login (menu tersendiri, superadmin)

@@ -89,24 +89,31 @@
         </div>
 
         @if ($log->status === 'diajukan')
-            <div class="card p-5">
-                <p class="card-title mb-3">Keputusan</p>
+            @can('menilai', $log)
+                <div class="card p-5">
+                    <p class="card-title mb-3">Keputusan</p>
 
-                <form action="{{ route('persetujuan.setujui', $log) }}" method="POST" data-confirm="Setujui laporan ini?">
-                    @csrf
-                    <textarea name="catatan" rows="2" placeholder="Catatan persetujuan (opsional)" class="textarea mb-3"></textarea>
-                    <button class="btn-success w-full"><x-icon name="check" class="w-4 h-4"/> Setujui Laporan</button>
-                </form>
+                    <form action="{{ route('persetujuan.setujui', $log) }}" method="POST" data-confirm="Setujui laporan ini?">
+                        @csrf
+                        <textarea name="catatan" rows="2" placeholder="Catatan persetujuan (opsional)" class="textarea mb-3"></textarea>
+                        <button class="btn-success w-full"><x-icon name="check" class="w-4 h-4"/> Setujui Laporan</button>
+                    </form>
 
-                <hr class="my-4 border-slate-100"/>
+                    <hr class="my-4 border-slate-100"/>
 
-                <form action="{{ route('persetujuan.revisi', $log) }}" method="POST">
-                    @csrf
-                    <label class="label">Catatan revisi <span class="req">*</span></label>
-                    <textarea name="catatan" rows="3" required placeholder="Tuliskan kekurangan yang harus diperbaiki pegawai…" class="textarea"></textarea>
-                    <button class="btn-warning w-full mt-3"><x-icon name="arrow-uturn" class="w-4 h-4"/> Kembalikan untuk Revisi</button>
-                </form>
-            </div>
+                    <form action="{{ route('persetujuan.revisi', $log) }}" method="POST">
+                        @csrf
+                        <label class="label">Catatan revisi <span class="req">*</span></label>
+                        <textarea name="catatan" rows="3" required placeholder="Tuliskan kekurangan yang harus diperbaiki pegawai…" class="textarea"></textarea>
+                        <button class="btn-warning w-full mt-3"><x-icon name="arrow-uturn" class="w-4 h-4"/> Kembalikan untuk Revisi</button>
+                    </form>
+                </div>
+            @else
+                <div class="card p-5">
+                    <p class="card-title mb-2">Mode Pantau</p>
+                    <p class="text-xs text-slate-500 leading-relaxed">Sebagai Pimpinan Anda dapat memantau antrean persetujuan ini secara read-only. Keputusan setujui/revisi dilakukan oleh atasan langsung, admin unit, atau Superadmin.</p>
+                </div>
+            @endcan
         @else
             <div class="card p-5">
                 <p class="card-title mb-2">Status: <x-status :status="$log->status"/></p>

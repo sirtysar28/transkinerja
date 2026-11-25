@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Mail\OtpEmail;
+use App\Mail\ResetPasswordOtp;
 use App\Models\OtpCode;
 use App\Models\Pengaturan;
 use App\Models\User;
@@ -43,9 +44,10 @@ class OtpService
 
     /**
      * Buat kode OTP baru untuk user, batalkan kode lama, kirim ke email.
+     * $untuk = 'login' (verifikasi dua langkah) atau 'reset' (lupa password).
      * Mengembalikan model OtpCode (dengan kodePlain di memori) atau null bila gagal kirim.
      */
-    public static function kirim(User $user): ?OtpCode
+    public static function kirim(User $user, string $untuk = 'login'): ?OtpCode
     {
         // Tanpa email terdaftar, kode tidak mungkin dikirim — jangan buat kode.
         if (! $user->email) {
@@ -69,9 +71,12 @@ class OtpService
         $otp->kodePlain = $kode;
 
         try {
-            Mail::to($user->email)->send(new OtpEmail($otp, $user, self::masaBerlakuMenit()));
+            $mailable = $untuk === 'reset'
+                ? new ResetPasswordOtp($otp, $user, self::masaBerlakuMenit())
+                : new OtpEmail($otp, $user, self::masaBerlakuMenit());
+            Mail::to($user->email)->send($mailable);
         } catch (\Throwable $e) {
-            Log::warning("Gagal kirim OTP ke {$user->email}: {$e->getMessage()}");
+            Log::warning("Gagal kirim OTP ({$untuk}) ke {$user->email}: {$e->getMessage()}");
 
             return null;
         }

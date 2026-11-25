@@ -39,7 +39,7 @@ Aplikasi **pencatatan aktivitas harian (Log Book), pemantauan jam kerja, dan rek
 | 1 | **Pegawai ASN** | Mengelola Log Book sendiri, bukti dukung, mengajukan & memperbaiki revisi, unduh laporan pribadi |
 | 2 | **Atasan / Pejabat Penilai** | Memeriksa, merevisi, menyetujui laporan bawahan; memantau tim |
 | 3 | **Admin Bagian / Unit Kerja** | Kelola pegawai unit, status pelaporan & rekap unit |
-| 4 | **Pimpinan** | **Melihat laporan kinerja seluruh pegawai** + monitoring lintas unit (tanpa menyetujui/mengelola) |
+| 4 | **Pimpinan** | **Melihat laporan kinerja seluruh pegawai** + monitoring lintas unit, **memantau antrean persetujuan & data pegawai lintas unit (read-only)** (tanpa menyetujui/mengelola) |
 | 5 | **Superadmin** | Referensi organisasi, hak akses, **manajemen user & akses login**, periode & format pelaporan, data lintas unit, audit log, buka kembali laporan |
 
 ## Menjalankan Aplikasi
@@ -88,8 +88,27 @@ tests/Feature/            # 12 uji otomatis (login+captcha, alur persetujuan, RB
 ## Pengujian
 
 ```bash
-php artisan test   # 43 test, 274 assertions
+php artisan test   # 63 test, 387 assertions
 ```
+
+### Pembaruan 23 November 2026 (keluhan WhatsApp + dokumen "temuan transkinerja 23 Nov 2026")
+
+1. **Perbaikan 403 untuk Pimpinan** — dari dashboard, tautan Pegawai & Persetujuan kini dapat dibuka
+   akun Pimpinan (sebelumnya 403 Forbidden). Pimpinan membaca daftar pegawai lintas unit & memantau
+   antrean/riwayat persetujuan secara read-only; aksi setujui/revisi/buka-kembali serta kelola pegawai
+   (tambah/ubah/nonaktifkan/import/reset password) tetap dibatasi admin unit & superadmin.
+   Sidebar pimpinan kini memuat menu Persetujuan & Pegawai.
+2. **Lupa password kini berupa tautan & halaman pemulihan** — `/lupa-password`: masukkan
+   username/NIP/email → kode OTP dikirim ke email terdaftar → atur password baru (throttle,
+   sekali pakai; akun terintegrasi DigiTrans diarahkan mengubah password di DigiTrans).
+3. **Zona waktu WIB (GMT+7)** — `APP_TIMEZONE` default kini `Asia/Jakarta` (config, .env, .env.production);
+   migrasi `2026_11_23_000001` menggeser data datetime lama (presensi clock-in/out, riwayat, dsb.)
+   +7 jam agar riwayat tetap konsisten. Jam presensi/dashboard kini menampilkan waktu WIB.
+4. **Halaman login** — logo diberi padding atas agar tidak mepet; muncul notifikasi sukses setelah reset password.
+5. **Modal Import Excel (Pegawai)** — desain ulang: header berwarna, langkah 1-2-3 ringkas,
+   zona unggah drag & drop + tampil nama berkas, tombol template & catatan akun baru.
+6. **Pengaturan** — perbaiki teks `&amp;` yang tampil mentah pada subjudul (double-escape Blade)
+   dan tab bar kini membungkus rapi (wrap) alih-alih scroll horizontal yang tampak kacau.
 
 ### Pembaruan 21 November 2026 (dokumen "Update TRANSKINERJA 21 Nov 2026" + rekap E-Presensi)
 

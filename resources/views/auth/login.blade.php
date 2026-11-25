@@ -22,12 +22,12 @@
 <body class="min-h-screen">
     <div class="min-h-screen flex flex-col lg:flex-row">
 
-        {{-- Panel identitas (kiri) --}}
-        <div class="brand-pattern relative lg:w-[46%] xl:w-[42%] px-8 md:px-14 py-12 lg:py-0 flex flex-col justify-between text-white overflow-hidden">
+        {{-- Panel identitas (kiri) — py ditambah agar logo tidak terlalu mepet ke atas --}}
+        <div class="brand-pattern relative lg:w-[46%] xl:w-[42%] px-8 md:px-14 py-12 lg:py-10 flex flex-col justify-between text-white overflow-hidden">
             <div class="absolute inset-0 opacity-[0.04] pointer-events-none"
                  style="background-image:url('{{ asset('images/logo.png') }}');background-size:78%;background-position:120% 90%;background-repeat:no-repeat;"></div>
 
-            <div class="relative flex items-center gap-4">
+            <div class="relative flex items-center gap-4 pt-1">
                 <img src="{{ asset('images/logo.png') }}" alt="Logo Kementerian Transmigrasi" class="w-14 h-14 md:w-16 md:h-16 rounded-2xl bg-white/95 p-1 shadow-lg"/>
                 <div>
                     <p class="font-bold text-lg md:text-xl tracking-wide">TRANSKINERJA</p>
@@ -58,9 +58,9 @@
         {{-- Panel form (kanan) --}}
         <div class="flex-1 flex items-center justify-center p-6 md:p-10">
             <div class="w-full max-w-md">
-                <div class="lg:hidden flex items-center justify-center gap-3 mb-8">
+                <div class="lg:hidden flex flex-col items-center gap-3 mb-8 pt-2">
                     <img src="{{ asset('images/logo.png') }}" alt="Logo" class="w-12 h-12 rounded-xl bg-white p-1 shadow"/>
-                    <div>
+                    <div class="text-center">
                         <p class="font-extrabold text-navy-900">TRANSKINERJA</p>
                         <p class="text-[10px] text-slate-500">Kementerian Transmigrasi RI</p>
                     </div>
@@ -72,6 +72,11 @@
 
                     <form action="{{ route('login.attempt') }}" method="POST" class="space-y-5">
                         @csrf
+                        @if (session('sukses'))
+                            <div class="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-700">
+                                {{ session('sukses') }}
+                            </div>
+                        @endif
                         @if ($errors->any())
                             <div class="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">
                                 <p class="font-semibold mb-1">Gagal masuk</p>
@@ -129,7 +134,7 @@
                                 <input type="checkbox" name="ingat" value="1" class="rounded border-slate-300 text-navy-600 focus:ring-navy-400"/>
                                 Ingat saya
                             </label>
-                            <span class="text-slate-400" title="Hubungi admin unit / Biro SDM untuk pemulihan akun">Lupa password?</span>
+                            <a href="{{ route('password.lupa') }}" class="font-semibold text-navy-600 hover:text-navy-800 hover:underline transition" title="Pulihkan akun via kode OTP ke email terdaftar">Lupa password?</a>
                         </div>
 
                         <button type="submit" class="btn-primary w-full !py-3">

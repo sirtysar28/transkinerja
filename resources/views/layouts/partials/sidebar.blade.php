@@ -14,10 +14,11 @@
     if (in_array($user->role, [\App\Models\User::ROLE_ATASAN, \App\Models\User::ROLE_ADMIN_UNIT, \App\Models\User::ROLE_PIMPINAN, \App\Models\User::ROLE_SUPERADMIN])) {
         $menu[] = ['label' => 'Tunjangan & Uang Makan', 'route' => route('tunjangan.index'), 'icon' => 'banknotes', 'active' => request()->routeIs('tunjangan.*')];
     }
-    if (in_array($user->role, [\App\Models\User::ROLE_ATASAN, \App\Models\User::ROLE_ADMIN_UNIT, \App\Models\User::ROLE_SUPERADMIN])) {
+    // Update 23 Nov 2026: pimpinan juga memantau antrean persetujuan & data pegawai (read-only)
+    if (in_array($user->role, [\App\Models\User::ROLE_ATASAN, \App\Models\User::ROLE_ADMIN_UNIT, \App\Models\User::ROLE_PIMPINAN, \App\Models\User::ROLE_SUPERADMIN])) {
         $menu[] = ['label' => 'Persetujuan', 'route' => route('persetujuan.index'), 'icon' => 'check-badge', 'active' => request()->routeIs('persetujuan.*')];
     }
-    if (in_array($user->role, [\App\Models\User::ROLE_ADMIN_UNIT, \App\Models\User::ROLE_SUPERADMIN])) {
+    if (in_array($user->role, [\App\Models\User::ROLE_ADMIN_UNIT, \App\Models\User::ROLE_PIMPINAN, \App\Models\User::ROLE_SUPERADMIN])) {
         $menu[] = ['label' => 'Pegawai', 'route' => route('pegawai.index'), 'icon' => 'users', 'active' => request()->routeIs('pegawai.*')];
     }
     if ($user->role === \App\Models\User::ROLE_SUPERADMIN) {

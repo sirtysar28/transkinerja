@@ -43,7 +43,8 @@ class PersetujuanController extends Controller
 
     public function show(LogKegiatan $persetujuan)
     {
-        $this->authorize('menilai', $persetujuan);
+        // Pimpinan hanya memantau (baca); aksi menilai dibatasi lewat policy 'menilai'.
+        $this->authorize('view', $persetujuan);
         $persetujuan->load(['output', 'taskTypes', 'lampirans', 'approvals.aktor', 'user.unitKerja']);
 
         return view('persetujuan.show', ['log' => $persetujuan]);
@@ -177,7 +178,8 @@ class PersetujuanController extends Controller
         return match ($user->role) {
             User::ROLE_ATASAN => $query->whereHas('user', fn ($q) => $q->where('atasan_id', $user->id)),
             User::ROLE_ADMIN_UNIT => $query->whereHas('user', fn ($q) => $q->where('unit_kerja_id', $user->unit_kerja_id)),
-            User::ROLE_SUPERADMIN => $query,
+            // Pimpinan & superadmin memantau antrean seluruh unit kerja.
+            User::ROLE_PIMPINAN, User::ROLE_SUPERADMIN => $query,
             default => $query->where('user_id', $user->id),
         };
     }
