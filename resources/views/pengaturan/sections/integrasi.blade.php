@@ -18,7 +18,8 @@
             <div class="flex justify-between"><dt class="text-slate-500">Import terakhir</dt><dd class="font-semibold">{{ $integrasi['epresensi_terakhir']?->translatedFormat('d M Y H:i') ?? 'belum pernah' }}</dd></div>
         </dl>
         <div class="mt-4 flex flex-wrap gap-2">
-            <a href="{{ route('kehadiran.index') }}" class="btn-primary btn-sm"><x-icon name="upload" class="w-4 h-4"/> Buka Import</a>
+            <a href="{{ route('integrasi.index') }}" class="btn-primary btn-sm"><x-icon name="arrows" class="w-4 h-4"/> Buka Modul Integrasi</a>
+            <a href="{{ route('kehadiran.index') }}" class="btn-secondary btn-sm"><x-icon name="upload" class="w-4 h-4"/> Import Rekap</a>
             <a href="{{ route('kehadiran.export', ['bulan' => 10, 'tahun' => 2026]) }}" class="btn-secondary btn-sm"><x-icon name="excel" class="w-4 h-4"/> Contoh Ekspor</a>
         </div>
         <p class="text-xs text-slate-400 mt-3">Format didukung: <em>REKAPITULASI KEHADIRAN TPP …</em> (.xls/.xlsx) dengan kolom Nama, NIP/NIK, Tanggal, Jam Masuk/Pulang, Check In/Out, Unit Kerja &amp; kode D/CT/S/A/TB/CB/CM/CAP.</p>
@@ -46,6 +47,7 @@
             </div>
         </dl>
         <div class="mt-4 flex flex-wrap gap-2">
+            <a href="{{ route('integrasi.index') }}" class="btn-secondary btn-sm"><x-icon name="arrows" class="w-4 h-4"/> Buka Modul Integrasi</a>
             <a href="{{ route('pegawai.sinkronDigitrans') }}" onclick="event.preventDefault();document.getElementById('form-sinkron-dgt')?.submit();" class="btn-secondary btn-sm">
                 <x-icon name="refresh" class="w-4 h-4"/> Sinkron DigiTrans
             </a>

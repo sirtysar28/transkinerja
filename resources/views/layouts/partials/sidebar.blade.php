@@ -6,6 +6,10 @@
     $menu[] = ['label' => 'Presensi & Jam Kerja', 'route' => route('presensi.index'), 'icon' => 'clock', 'active' => request()->routeIs('presensi.*')];
     // Update 21 Nov 2026: rekapitulasi kehadiran E-Presensi (TPP)
     $menu[] = ['label' => 'Rekap Kehadiran', 'route' => route('kehadiran.index'), 'icon' => 'calendar', 'active' => request()->routeIs('kehadiran.*')];
+    // Update 26 Nov 2026: modul Integrasi E-Presensi & DGT (admin bagian, pimpinan & superadmin)
+    if (in_array($user->role, [\App\Models\User::ROLE_ADMIN_UNIT, \App\Models\User::ROLE_PIMPINAN, \App\Models\User::ROLE_SUPERADMIN])) {
+        $menu[] = ['label' => 'Integrasi E-Presensi & DGT', 'route' => route('integrasi.index'), 'icon' => 'arrows', 'active' => request()->routeIs('integrasi.*')];
+    }
     $menu[] = ['label' => 'Log Book', 'route' => route('logbook.index'), 'icon' => 'book', 'active' => request()->routeIs('logbook.*')];
     $menu[] = ['label' => 'Laporan Kinerja', 'route' => route('laporan.index'), 'icon' => 'report', 'active' => request()->routeIs('laporan.*')];
     // Update 21 Nov 2026: kategori penerapan buku saku pegawai

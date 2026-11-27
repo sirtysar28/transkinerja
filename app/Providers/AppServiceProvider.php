@@ -59,6 +59,11 @@ class AppServiceProvider extends ServiceProvider
         // Policy
         Gate::policy(LogKegiatan::class, LogKegiatanPolicy::class);
 
+        // Update 26 Nov 2026 — modul Integrasi E-Presensi & DGT:
+        // import rekap E-Presensi & sinkron DGT oleh admin bagian & superadmin
+        // (pimpinan hanya memantau status/riwayat secara baca-saja).
+        Gate::define('kelola-integrasi', fn ($user = null) => $user?->bolehKelolaPegawai() ?? false);
+
         // Rate limiter percobaan login
         RateLimiter::for('login', function (Request $request) {
             return Limit::perMinute(10)->by(strtolower($request->input('login', '')).'|'.$request->ip());

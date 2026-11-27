@@ -69,7 +69,7 @@ app/
 ├── Http/Controllers/     # Login (+OTP), Dashboard, LogBook, Presensi, Persetujuan,
 │                         # Laporan (cetak & ekspor Excel), Monitoring, Pegawai,
 │                         # UnitKerja, ManajemenUser, Pengaturan, Notifikasi,
-│                         # Pencarian, Captcha
+│                         # Pencarian, Captcha, Integrasi (E-Presensi & DGT)
 ├── Http/Middleware/      # EnsureRole (RBAC backend)
 ├── Models/               # User, UnitKerja, LogKegiatan, LogLampiran, ApprovalLog,
 │                         # Presensi, AuditLog, AppNotification, TaskType, OutputRef,
@@ -88,8 +88,36 @@ tests/Feature/            # 12 uji otomatis (login+captcha, alur persetujuan, RB
 ## Pengujian
 
 ```bash
-php artisan test   # 69 test, 419 assertions
+php artisan test   # 74 test, 440 assertions
 ```
+
+### Pembaruan 27 November 2026 — dokumen "Catatan Masukan 26 Nov - transkinerja"
+
+Dokumen menegaskan cakupan pengembangan 7 modul sesuai KAK. Kelengkapan menu ↔ modul kini 7/7:
+
+| Modul (KAK) | Menu aplikasi |
+|---|---|
+| Log Book/Catatan Kinerja Harian | Log Book |
+| Dashboard dan Pemantauan Pimpinan | Dashboard + Monitoring |
+| **Integrasi E-Presensi dan DGT** | **Integrasi E-Presensi & DGT (menu/modul baru)** |
+| Rekapitulasi Kehadiran dan Kinerja Bulanan | Rekap Kehadiran + Laporan Kinerja |
+| Kalkulasi Tunjangan Kinerja dan Uang Makan | Tunjangan & Uang Makan |
+| Kategori Penerapan Buku Saku Pegawai | Buku Saku |
+| Manajemen Pengguna dan Hak Akses | Manajemen User |
+
+1. **Modul & menu baru "Integrasi E-Presensi & DGT"** (`/integrasi`) — sebelumnya hanya berupa tab
+   status di Pengaturan (superadmin) kini menjadi modul utuh: kartu status kedua integrasi
+   (E-Presensi & DGT: terhubung/aktif/koneksi gagal), statistik (pegawai terdata, baris harian,
+   akun bertaut DigiTrans), **form import rekap E-Presensi lengkap dengan pilihan periode**,
+   tabel **Periode Terdata** (per bulan/tahun: pegawai & baris + tautan rekap), tombol
+   **Sinkron DGT** (manual — selain otomatis tiap 15 menit), dan **Riwayat Integrasi**
+   (audit log import & sinkron).
+2. **Hak akses modul integrasi** — Admin Bagian & Superadmin mengelola (import/sinkron);
+   **Pimpinan memantau status & riwayat read-only**; Pegawai/Atasan tanpa akses.
+   Dikunci di backend via middleware `role:` + Gate `kelola-integrasi`.
+3. Tab Pengaturan → Integrasi kini mengarahkan ke modul baru (tombol "Buka Modul Integrasi").
+4. Uji otomatis baru: `Update26NovTest` (menu per peran, halaman & RBAC, import via modul,
+   sinkron DGT nonaktif → pesan gagal).
 
 ### Pembaruan 25 November 2026 (dokumen "temuan-transkinerja-24-Nov" + data absensi Oktober per unit kerja)
 
@@ -145,7 +173,7 @@ Modul baru sesuai KAK (basis data boleh kosong/simulasi) — kini lengkap 7 modu
 
 1. **Modul Log Book / Catatan Kinerja Harian** — sudah tersedia (sejak awal).
 2. **Modul Dashboard & Pemantauan Pimpinan** — sudah tersedia (Dashboard per peran + Monitoring).
-3. **Modul Integrasi E-Presensi & DGT** — DGT (DigiTrans) via sinkronisasi database; **E-Presensi via import file Excel rekapitulasi kehadiran** (.xls/.xlsx) langsung dari menu **Rekap Kehadiran** tanpa template. Status kedua integrasi dipantau di *Pengaturan → Integrasi*.
+3. **Modul Integrasi E-Presensi & DGT** — DGT (DigiTrans) via sinkronisasi database; **E-Presensi via import file Excel rekapitulasi kehadiran** (.xls/.xlsx) langsung dari menu **Rekap Kehadiran** tanpa template. Status kedua integrasi dipantau di menu khusus **Integrasi E-Presensi & DGT** (sejak 26 Nov 2026) serta ringkasan di *Pengaturan → Integrasi*.
 4. **Modul Rekapitulasi Kehadiran & Kinerja Bulanan** — menu **Rekap Kehadiran**: rekap per pegawai (HK · H · D · CT/CB/CM/CAP · S · A · TB · hari terlambat · total menit potongan), rincian harian per pegawai, filter bulan/tahun/unit + pencarian, ekspor Excel & cetak. Cakupan data mengikuti peran (pegawai = NIP sendiri, admin unit = satu unit, pimpinan & superadmin = semua).
 5. **Modul Kalkulasi Tunjangan Kinerja & Uang Makan** — menu **Tunjangan & Uang Makan**: hitung otomatis dari rekap kehadiran; potongan tunkin per hari bertingkat menurut menit keterlambatan/pulang cepat (≤30′ 0,5% · ≤60′ 1% · ≤90′ 1,5% · >90′ 2% — sesuai legenda file rekap), alpa memotong tunkin (default 5%) & uang makan; besaran bruto & uang makan/hari dikelola Superadmin (*Pengaturan → Tunjangan & Uang Makan*) dan tetap dapat diubah per pegawai; ekspor Excel + format cetak tanda tangan PPK.
 6. **Modul Kategori Penerapan Buku Saku Pegawai** — menu **Buku Saku**: setiap pegawai mencatat hal penting pekerjaan dan mengelompokkannya per **kategori penerapan** (SOP, Kinerja & Pelaporan, Kehadiran, Tunjangan & Kesejahteraan, Disiplin & Etika, Informasi Umum — kategori dikembangkan/diaktifkan oleh Superadmin).

@@ -5,6 +5,7 @@ use App\Http\Controllers\Auth\PasswordController;
 use App\Http\Controllers\BukuSakuController;
 use App\Http\Controllers\CaptchaController;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\IntegrasiController;
 use App\Http\Controllers\KehadiranController;
 use App\Http\Controllers\LaporanController;
 use App\Http\Controllers\LogBookController;
@@ -84,6 +85,17 @@ Route::middleware(['auth'])->group(function () {
         Route::post('/{logbook}/ajukan', [LogBookController::class, 'ajukan'])->name('ajukan');
         Route::get('/lampiran/{lampiran}/unduh', [LogBookController::class, 'downloadLampiran'])->name('lampiran.download');
         Route::delete('/lampiran/{lampiran}', [LogBookController::class, 'hapusLampiran'])->name('lampiran.hapus');
+    });
+
+    // Modul Integrasi E-Presensi & DGT — Update 26 Nov 2026 (catatan masukan KAK):
+    // status & riwayat dilihat admin bagian, pimpinan & superadmin;
+    // import rekap E-Presensi & sinkron DGT dikelola admin bagian & superadmin.
+    Route::middleware('role:admin_unit,pimpinan,superadmin')->prefix('integrasi')->name('integrasi.')->group(function () {
+        Route::get('/', [IntegrasiController::class, 'index'])->name('index');
+        Route::middleware('role:admin_unit,superadmin')->group(function () {
+            Route::post('/import', [IntegrasiController::class, 'import'])->name('import');
+            Route::post('/sinkron-dgt', [IntegrasiController::class, 'sinkronDgt'])->name('sinkronDgt');
+        });
     });
 
     // Rekapitulasi Kehadiran & import E-Presensi (semua peran, cakupan sesuai kewenangan)
