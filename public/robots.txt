@@ -1,2 +1,5 @@
+# Aplikasi internal — tidak diindeks mesin pencari.
+# Perbaikan temuan pentest #10 (Tambak7, 6 Des 2026): sebelumnya "Disallow:"
+# kosong yang memperbolehkan seluruh situs diindeks.
 User-agent: *
-Disallow:
+Disallow: /

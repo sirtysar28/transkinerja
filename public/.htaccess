@@ -3,6 +3,14 @@
         Options -MultiViews -Indexes
     </IfModule>
 
+    # Perbaikan temuan pentest #4 (Server Info Leakage): sembunyikan
+    # X-Powered-By (PHP/LiteSpeed). Header "Server" itu sendiri hanya
+    # bisa diganti lewat konfigurasi server (httpd.conf / panel hosting).
+    <IfModule mod_headers.c>
+        Header always unset X-Powered-By
+        Header unset X-Powered-By
+    </IfModule>
+
     RewriteEngine On
 
     # Handle Authorization Header

@@ -91,6 +91,32 @@ tests/Feature/            # 12 uji otomatis (login+captcha, alur persetujuan, RB
 php artisan test   # 74 test, 440 assertions
 ```
 
+### Pembaruan 8 Desember 2026 — perbaikan temuan pentest 6–7 Des (laporan Tambak7 scan-1796526924174 + Laporan Scan Trijaya SCN-000007)
+
+1. **Enam security header ditambahkan di semua respons** via middleware global
+   `App\Http\Middleware\SecurityHeaders` (terdaftar di `bootstrap/app.php`) — menutup
+   temuan #1–#3, #5, #6 Tambak7 dan 6 temuan "Missing Security Header" scanner Trijaya:
+   - `Content-Security-Policy` (temuan #2, High) — `default-src 'self'` + script/style inline
+     untuk Blade & Google Fonts sesuai rekomendasi scanner;
+   - `X-Frame-Options: SAMEORIGIN` (temuan #3, Medium) — anti-clickjacking;
+   - `Strict-Transport-Security: max-age=31536000; includeSubDomains` (temuan #1, Medium);
+   - `X-Content-Type-Options: nosniff` (temuan #5, Low);
+   - `Referrer-Policy: strict-origin-when-cross-origin` (temuan #6, Low);
+   - `Permissions-Policy: camera=(), microphone=(), geolocation=()` (temuan Trijaya).
+2. **`robots.txt` diganti** (temuan #10, Low) — sebelumnya `Disallow:` kosong yang
+   memperbolehkan seluruh situs diindeks; kini aplikasi internal memblok semua crawler (`Disallow: /`).
+3. **`/.well-known/security.txt` dibuat** (temuan #9, Low) — kanal pelaporan kerentanan
+   standar RFC 9116.
+4. **`public/.htaccess`** — `X-Powered-By` dihapus dari respons (temuan #4, Server Info
+   Leakage). *Catatan: header `Server: LiteSpeed` hanya bisa digeneralisasi lewat konfigurasi
+   server (httpd.conf/panel hosting), bukan dari aplikasi.*
+5. **Tidak bisa diperbaiki dari aplikasi (tindakan jaringan/DNS, diluar kode):**
+   - temuan #7 SPF & #8 DMARC — tambahkan record TXT di DNS domain:
+     `v=spf1 mx -all` dan `_dmarc` → `v=DMARC1; p=none; rua=mailto:...`;
+   - port management (21 FTP, 3306 MySQL, dll. terbuka publik) — sebaiknya dibatasi firewall.
+6. **Verifikasi** — 74 test otomatis lulus; header terkonfirmasi via curl pada `/login`,
+   `/robots.txt`, dan `/.well-known/security.txt` (HTTP 200).
+
 ### Pembaruan 27 November 2026 — dokumen "Catatan Masukan 26 Nov - transkinerja"
 
 Dokumen menegaskan cakupan pengembangan 7 modul sesuai KAK. Kelengkapan menu ↔ modul kini 7/7:

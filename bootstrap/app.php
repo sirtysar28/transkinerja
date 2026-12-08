@@ -11,6 +11,11 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware) {
+        // Perbaikan temuan pentest 6–7 Des 2026: security headers global
+        // (CSP, HSTS, X-Frame-Options, X-Content-Type-Options,
+        // Referrer-Policy, Permissions-Policy).
+        $middleware->append(\App\Http\Middleware\SecurityHeaders::class);
+
         $middleware->alias([
             'role' => \App\Http\Middleware\EnsureRole::class,
         ]);
