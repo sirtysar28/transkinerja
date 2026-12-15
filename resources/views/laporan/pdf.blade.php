@@ -109,7 +109,7 @@
                         <td class="tanggal" rowspan="{{ $kegiatanPerHari->count() }}">{{ \Carbon\Carbon::parse($tgl)->translatedFormat('j F Y') }}</td>
                     @endif
                     <td>{{ $log->nama_kegiatan }}</td>
-                    <td class="tengah">{{ $log->output->nama }}</td>
+                    <td class="tengah">{{ $log->output?->nama ?? "—" }}</td>
                     <td>{{ $log->pengguna }}</td>
                     @foreach ($taskTypes as $t)
                         <td class="tengah" style="font-weight: bold;">{{ $log->taskTypes->contains('kode', $t->kode) ? '√' : '' }}</td>

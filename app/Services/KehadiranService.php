@@ -587,6 +587,9 @@ class KehadiranService
      *   (0,5% ≤30' · 1% ≤60' · 1,5% ≤90' · 2% >90') — pulang cepat dihitung sama.
      * - Setiap hari ALPA memotong tunkin sekian persen (default 5%) & uang makan hari itu.
      * - Uang makan dibayar untuk hari dengan kode yang ditentukan (default H & D).
+     *
+     * Update 12 Des 2026: nilai yang telah diubah manual admin (potongan tunkin
+     * atau besaran/hari uang makan) dipertahankan dan tidak ditimpa kalkulasi.
      */
     public static function hitungTpp(int $bulan, int $tahun, ?int $userId = null): array
     {
@@ -603,8 +606,8 @@ class KehadiranService
                 ->where('bulan', $bulan)->where('tahun', $tahun)->get();
 
             // Pertahankan besaran bruto bila admin sudah mengubahnya sebelumnya
-            $brutto = PerhitunganTpp::where('nip', $r->nip)->where('bulan', $bulan)->where('tahun', $tahun)
-                ->value('tunkin_bruto') ?: $bruttoDefault;
+            $lama = PerhitunganTpp::where('nip', $r->nip)->where('bulan', $bulan)->where('tahun', $tahun)->first();
+            $brutto = $lama?->tunkin_bruto ?: $bruttoDefault;
 
             $potonganTunkin = 0.0;
             $hariUm = 0;
@@ -620,6 +623,21 @@ class KehadiranService
             }
             $potonganTunkin = min($potonganTunkin, $brutto); // maksimal 100% tunkin
             $umBruto = $hariUm * $uangMakan;
+
+            // Nilai ubahan manual admin dipertahankan (Update 12 Des 2026)
+            if ($lama?->tunkin_manual) {
+                $potonganTunkin = min((float) $lama->potongan_tunkin, $brutto);
+            }
+            if ($lama?->um_manual) {
+                $tarifUm = $lama->uang_makan_per_hari > 0 ? (float) $lama->uang_makan_per_hari : $uangMakan;
+                $hariUm = (int) $lama->hari_uang_makan;
+                $umBruto = $hariUm * $tarifUm;
+            } else {
+                $tarifUm = $uangMakan;
+            }
+            $potonganUm = $lama?->um_manual
+                ? (float) $lama->potongan_uang_makan
+                : $r->alpa * $tarifUm; // hari alpa tidak dibayar uang makan
 
             PerhitunganTpp::updateOrCreate(
                 ['bulan' => $bulan, 'tahun' => $tahun, 'nip' => $r->nip],
@@ -639,10 +657,12 @@ class KehadiranService
                     'persen_potongan' => $brutto > 0 ? round($potonganTunkin / $brutto * 100, 3) : 0,
                     'tunkin_bruto' => $brutto,
                     'potongan_tunkin' => round($potonganTunkin),
-                    'uang_makan_per_hari' => $uangMakan,
+                    'tunkin_manual' => (bool) ($lama?->tunkin_manual ?? false),
+                    'uang_makan_per_hari' => $tarifUm,
                     'hari_uang_makan' => $hariUm,
                     'uang_makan_bruto' => $umBruto,
-                    'potongan_uang_makan' => $r->alpa * $uangMakan, // hari alpa tidak dibayar uang makan
+                    'potongan_uang_makan' => $potonganUm,
+                    'um_manual' => (bool) ($lama?->um_manual ?? false),
                     'total_diterima' => round($brutto - $potonganTunkin + $umBruto),
                     'dihitung_oleh' => $userId,
                 ]
@@ -661,7 +681,7 @@ class KehadiranService
         return ['pegawai' => $jml];
     }
 
-    /** Ubah besaran tunkin bruto satu pegawai lalu hitung ulang barisnya. */
+    /** Hitung ulang satu baris perhitungan, menghormati nilai ubahan manual admin (Update 12 Des 2026). */
     public static function hitungUlangSatu(PerhitunganTpp $p): void
     {
         $kodeUm = self::kodeUangMakan();
@@ -681,13 +701,26 @@ class KehadiranService
                 }
             });
 
-        $potonganTunkin = min($potonganTunkin, $p->tunkin_bruto);
-        $umBruto = $hariUm * $p->uang_makan_per_hari;
+        // Potongan tunkin: pakai ubahan manual bila pernah diatur admin, selain itu otomatis
+        $potonganTunkin = $p->tunkin_manual
+            ? min((float) $p->potongan_tunkin, $p->tunkin_bruto)
+            : min($potonganTunkin, $p->tunkin_bruto);
+
+        // Tarif & hari uang makan: ubahan manual admin, selain itu otomatis dari kehadiran
+        $tarifUm = $p->um_manual && $p->uang_makan_per_hari > 0
+            ? (float) $p->uang_makan_per_hari
+            : self::uangMakanPerHari();
+        $hariUm = $p->um_manual ? (int) $p->hari_uang_makan : $hariUm;
+        $umBruto = $hariUm * $tarifUm;
+        $potonganUm = $p->um_manual
+            ? (float) $p->potongan_uang_makan
+            : $p->alpa * $tarifUm;
 
         $p->update([
+            'uang_makan_per_hari' => $tarifUm,
             'hari_uang_makan' => $hariUm,
             'uang_makan_bruto' => $umBruto,
-            'potongan_uang_makan' => $p->alpa * $p->uang_makan_per_hari,
+            'potongan_uang_makan' => $potonganUm,
             'potongan_tunkin' => round($potonganTunkin),
             'persen_potongan' => $p->tunkin_bruto > 0 ? round($potonganTunkin / $p->tunkin_bruto * 100, 3) : 0,
             'total_diterima' => round($p->tunkin_bruto - $potonganTunkin + $umBruto),

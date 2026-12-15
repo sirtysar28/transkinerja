@@ -155,10 +155,14 @@ class Update21NovTest extends TestCase
         $this->actingAs($admin)->get('/tunjangan?bulan=10&tahun=2026')
             ->assertOk()->assertSee('Pegawai Uji');
 
-        // pegawai biasa tidak berhak membuka menu tunjangan
+        // Update 12 Des 2026: menu tunjangan juga tampil pada akun pegawai
+        // (kalkulasi atas nama pegawai tersebut sendiri)
         $unit = UnitKerja::firstOrCreate(['kode' => 'TEST2'], ['nama' => 'Unit Testing 2']);
         $pegawai = User::factory()->create(['role' => 'pegawai', 'unit_kerja_id' => $unit]);
-        $this->actingAs($pegawai)->get('/tunjangan')->assertForbidden();
+        $this->actingAs($pegawai)->get('/tunjangan')->assertOk();
+
+        // pegawai tidak berhak menghitung ulang / mengubah kalkulasi
+        $this->actingAs($pegawai)->post('/tunjangan/generate')->assertForbidden();
     }
 
     public function test_buku_saku_kategori_dan_catatan(): void
@@ -192,9 +196,12 @@ class Update21NovTest extends TestCase
 
         // hanya superadmin yang mengelola kategori penerapan
         $this->actingAs($pegawai)->post('/buku-saku/kategori', ['nama' => 'Kategori Baru'])->assertForbidden();
-        $this->actingAs($admin)->post('/buku-saku/kategori', ['nama' => 'Kategori Baru', 'warna' => 'amber'])
+        // Update 12 Des 2026: warna jenis buku saku = Merah/Kuning/Hijau/Biru/Hitam
+        $this->actingAs($admin)->post('/buku-saku/kategori', ['nama' => 'Kategori Baru', 'warna' => 'kuning'])
             ->assertSessionHas('sukses');
         $this->assertTrue(BukuSakuKategori::where('nama', 'Kategori Baru')->exists());
+        $this->actingAs($admin)->post('/buku-saku/kategori', ['nama' => 'Warna Dilarang', 'warna' => 'amber'])
+            ->assertSessionHasErrors('warna');
     }
 
     public function test_pengaturan_tpp_hanya_superadmin(): void

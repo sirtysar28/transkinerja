@@ -25,10 +25,10 @@
                 <input id="kat-nama" type="text" name="nama" required maxlength="100" class="input" placeholder="mis. SOP &amp; Petunjuk Teknis"/>
             </div>
             <div>
-                <label class="label" for="kat-warna">Warna label</label>
+                <label class="label" for="kat-warna">Warna jenis buku saku</label>
                 <select id="kat-warna" name="warna" class="select">
-                    @foreach (['navy', 'emerald', 'sky', 'violet', 'amber', 'rose', 'cyan'] as $w)
-                        <option value="{{ $w }}">{{ ucfirst($w) }}</option>
+                    @foreach (\App\Models\BukuSakuKategori::JENIS_WARNA as $w => $labelWarna)
+                        <option value="{{ $w }}" @selected($w === 'hitam')>{{ $labelWarna }}</option>
                     @endforeach
                 </select>
             </div>
@@ -76,6 +76,24 @@
     </div>
 </div>
 @endif
+
+<div class="card">
+    <div class="card-header">
+        <div>
+            <p class="card-title">Jenis-Jenis Buku Saku</p>
+            <p class="text-xs text-slate-500 mt-0.5">Jenis penerapan buku saku pegawai menurut warna: Merah, Kuning, Hijau, Biru dan Hitam.</p>
+        </div>
+    </div>
+    <div class="p-5 pt-0 grid sm:grid-cols-2 lg:grid-cols-5 gap-3">
+        @foreach ($jenisWarna as $warna => $jenis)
+            <div class="rounded-xl border p-4 {{ \App\Models\BukuSakuKategori::kelasJenis($warna) }}">
+                <span class="badge border {{ \App\Models\BukuSakuKategori::badgeJenis($warna) }}">{{ $jenis['label'] }}</span>
+                <p class="mt-3 text-2xl font-extrabold leading-none">{{ $jenis['jumlah'] }}</p>
+                <p class="text-xs opacity-80 mt-1">catatan</p>
+            </div>
+        @endforeach
+    </div>
+</div>
 
 <div class="card">
     <div class="card-header">

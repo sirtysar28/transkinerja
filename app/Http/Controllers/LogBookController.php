@@ -82,6 +82,7 @@ class LogBookController extends Controller
                 'tanggal' => today()->toDateString(),
                 'jam_mulai' => '08:00',
                 'jam_selesai' => '16:00',
+                'status_kehadiran' => LogKegiatan::PRESENSI_MASUK,
             ]),
             'outputs' => OutputRef::where('is_aktif', true)->orderBy('nama')->get(),
             'taskTypes' => TaskType::where('is_aktif', true)->orderBy('kode')->get(),
@@ -101,7 +102,7 @@ class LogBookController extends Controller
             return $log;
         });
 
-        AuditService::catat('create', 'Log Book', "Menambah kegiatan \"{$log->nama_kegiatan}\" ({$log->tanggal->format('d-m-Y')}).", LogKegiatan::class, $log->id);
+        AuditService::catat('create', 'Log Book', "Menambah catatan \"{$log->nama_kegiatan}\" ({$log->tanggal->format('d-m-Y')}) — status {$log->statusKehadiranLabel()}.", LogKegiatan::class, $log->id);
 
         // Opsi: langsung ajukan saat simpan
         if ($request->input('aksi') === 'ajukan') {
@@ -175,7 +176,8 @@ class LogBookController extends Controller
 
     private function prosesAjukan(Request $request, LogKegiatan $log, bool $redirectSendiri = true)
     {
-        if (! $log->taskTypes()->exists()) {
+        // Kegiatan non-kinerja (Sakit/Cuti) tidak wajib memilih jenis tugas (Update 12 Des 2026)
+        if (! $log->isNonKinerja() && ! $log->taskTypes()->exists()) {
             return back()->with('gagal', 'Pilih satu jenis tugas (KS/KP/KT) sebelum mengajukan.');
         }
 
@@ -229,24 +231,56 @@ class LogBookController extends Controller
         return back()->with('sukses', 'Lampiran dihapus.');
     }
 
+    /**
+     * Validasi formulir catatan kegiatan (Update 12 Des 2026).
+     * Status kehadiran Masuk/Dinas wajib melengkapi rincian kegiatan;
+     * Sakit/Cuti cukup tanggal & status — rincian kegiatan tidak diperlukan.
+     */
     private function validated(Request $request): array
     {
-        return $request->validate([
+        $statusKehadiran = $request->input('status_kehadiran', LogKegiatan::PRESENSI_MASUK);
+        $nonKinerja = in_array($statusKehadiran, [LogKegiatan::PRESENSI_SAKIT, LogKegiatan::PRESENSI_CUTI], true);
+
+        $wajibKinerja = fn (array $aturan) => $nonKinerja
+            ? array_map(fn ($a) => $a === 'required' ? 'nullable' : $a, $aturan)
+            : $aturan;
+
+        $data = $request->validate([
             'tanggal' => ['required', 'date', 'before_or_equal:today'],
-            'nama_kegiatan' => ['required', 'string', 'max:500'],
-            'output_id' => ['required', 'exists:output_refs,id'],
-            'pengguna' => ['required', 'string', 'max:150'],
+            'status_kehadiran' => ['nullable', 'in:'.implode(',', array_keys(LogKegiatan::PRESENSI_LABEL))],
+            'nama_kegiatan' => $wajibKinerja(['required', 'string', 'max:500']),
+            'output_id' => $wajibKinerja(['required', 'exists:output_refs,id']),
+            'pengguna' => $wajibKinerja(['required', 'string', 'max:150']),
             'jam_mulai' => ['nullable', 'date_format:H:i'],
             'jam_selesai' => ['nullable', 'date_format:H:i', 'required_with:jam_mulai'],
-            'jenis_tugas' => ['required', 'array', 'min:1', 'max:1'],
+            'jenis_tugas' => $wajibKinerja(['required', 'array', 'min:1', 'max:1']),
             'jenis_tugas.*' => ['exists:task_types,id'],
             'lampiran.*' => ['nullable', 'file', 'max:5120', 'mimes:pdf,jpg,jpeg,png,doc,docx,xls,xlsx,ppt,pptx,zip'],
         ], [
             'tanggal.before_or_equal' => 'Tanggal tidak boleh di masa depan.',
+            'status_kehadiran.in' => 'Status kehadiran tidak valid.',
             'jenis_tugas.required' => 'Pilih salah satu jenis tugas.',
             'jenis_tugas.max' => 'Jenis tugas hanya boleh dipilih satu: KS, KP, atau KT.',
             'jam_selesai.required_with' => 'Jam selesai wajib diisi bila jam mulai diisi.',
         ]);
+
+        // Tanpa pilihan status → dianggap Masuk (perilaku bawaan)
+        $data['status_kehadiran'] = $data['status_kehadiran'] ?? LogKegiatan::PRESENSI_MASUK;
+        $nonKinerja = in_array($data['status_kehadiran'], [LogKegiatan::PRESENSI_SAKIT, LogKegiatan::PRESENSI_CUTI], true);
+
+        if ($nonKinerja) {
+            // Sakit / Cuti: rincian kegiatan tidak diisi — jam & jenis tugas dibersihkan,
+            // nama kegiatan otomatis mengikuti status bila dibiarkan kosong.
+            $data['nama_kegiatan'] = trim((string) ($data['nama_kegiatan'] ?? ''))
+                ?: LogKegiatan::PRESENSI_LABEL[$data['status_kehadiran']];
+            $data['pengguna'] = trim((string) ($data['pengguna'] ?? '')) ?: '—';
+            $data['output_id'] = $data['output_id'] ?? null;
+            $data['jam_mulai'] = null;
+            $data['jam_selesai'] = null;
+            $data['jenis_tugas'] = null;
+        }
+
+        return $data;
     }
 
     private function simpanLampiran(Request $request, LogKegiatan $log): void

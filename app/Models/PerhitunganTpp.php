@@ -17,8 +17,8 @@ class PerhitunganTpp extends Model
         'bulan', 'tahun', 'nip', 'nama', 'unit_kerja', 'unit_kerja_id',
         'hari_kerja', 'hadir', 'dinas', 'cuti', 'sakit', 'alpa', 'tugas_belajar',
         'terlambat_hari', 'total_menit_potongan', 'persen_potongan',
-        'tunkin_bruto', 'potongan_tunkin',
-        'uang_makan_per_hari', 'hari_uang_makan', 'uang_makan_bruto', 'potongan_uang_makan',
+        'tunkin_bruto', 'potongan_tunkin', 'tunkin_manual',
+        'uang_makan_per_hari', 'hari_uang_makan', 'uang_makan_bruto', 'potongan_uang_makan', 'um_manual',
         'total_diterima', 'dihitung_oleh',
     ];
 
@@ -32,6 +32,8 @@ class PerhitunganTpp extends Model
             'potongan_uang_makan' => 'float',
             'total_diterima' => 'float',
             'persen_potongan' => 'float',
+            'tunkin_manual' => 'boolean',
+            'um_manual' => 'boolean',
         ];
     }
 

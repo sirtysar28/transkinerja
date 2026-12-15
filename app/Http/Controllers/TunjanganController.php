@@ -66,19 +66,68 @@ class TunjanganController extends Controller
         return back()->with('sukses', "Kalkulasi selesai untuk {$hasil['pegawai']} pegawai pada periode ".PeriodeLaporan::namaBulan($bulan)." {$tahun}.");
     }
 
-    /** Ubah besaran tunkin bruto satu pegawai lalu hitung ulang barisnya. */
+    /**
+     * Ubah besaran tunjangan kinerja & uang makan satu pegawai secara manual,
+     * lalu hitung ulang barisnya (Update 12 Des 2026).
+     *
+     * Nilai yang diisi berbeda dari nilai terhitung ditandai "manual" dan
+     * dipertahankan saat kalkulasi dihitung ulang; kolom yang dikosongkan
+     * dihitung ulang otomatis dari data kehadiran.
+     */
     public function update(Request $request, PerhitunganTpp $tunjangan)
     {
-        $request->validate(['tunkin_bruto' => ['required', 'numeric', 'min:0']], [
+        $valid = $request->validate([
+            'tunkin_bruto' => ['required', 'numeric', 'min:0'],
+            'potongan_tunkin' => ['nullable', 'numeric', 'min:0'],
+            'uang_makan_per_hari' => ['nullable', 'numeric', 'min:0'],
+            'hari_uang_makan' => ['nullable', 'integer', 'min:0', 'max:31'],
+            'potongan_uang_makan' => ['nullable', 'numeric', 'min:0'],
+        ], [
             'tunkin_bruto.required' => 'Besaran tunjangan wajib diisi.',
             'tunkin_bruto.numeric' => 'Besaran harus berupa angka.',
+            'hari_uang_makan.integer' => 'Hari uang makan harus berupa angka.',
         ]);
 
-        $tunjangan->update(['tunkin_bruto' => (float) $request->input('tunkin_bruto')]);
-        KehadiranService::hitungUlangSatu($tunjangan);
-        AuditService::catat('ubah', 'Tunjangan TPP', "Ubah besaran tunkin bruto {$tunjangan->nama} menjadi Rp ".number_format($tunjangan->tunkin_bruto, 0, ',', '.').".", PerhitunganTpp::class, $tunjangan->id);
+        $bruto = (float) $valid['tunkin_bruto'];
+        $potonganTunkin = $valid['potongan_tunkin'] ?? null;
+        $tarifUm = $valid['uang_makan_per_hari'] ?? null;
+        $hariUmManual = $valid['hari_uang_makan'] ?? null;
+        $potonganUm = $valid['potongan_uang_makan'] ?? null;
 
-        return back()->with('sukses', 'Besaran tunjangan '.$tunjangan->nama.' diperbarui dan dihitung ulang.');
+        // Kolom yang berubah dari nilai terhitung → ditandai manual & dipertahankan;
+        // kolom yang dikosongkan/tidak diubah → dihitung ulang otomatis dari kehadiran.
+        $tunkinManual = $potonganTunkin !== null
+            && (float) $potonganTunkin != (float) $tunjangan->potongan_tunkin;
+        $umManual = ($tarifUm !== null && (float) $tarifUm != (float) $tunjangan->uang_makan_per_hari)
+            || ($hariUmManual !== null && (int) $hariUmManual !== (int) $tunjangan->hari_uang_makan)
+            || ($potonganUm !== null && (float) $potonganUm != (float) $tunjangan->potongan_uang_makan);
+
+        $tunjangan->update([
+            'tunkin_bruto' => $bruto,
+            'tunkin_manual' => $tunkinManual,
+            'um_manual' => $umManual,
+        ]);
+        if ($tunkinManual) {
+            $tunjangan->fill(['potongan_tunkin' => (float) $potonganTunkin])->save();
+        }
+        if ($umManual) {
+            $tunjangan->fill([
+                'uang_makan_per_hari' => (float) ($tarifUm ?? $tunjangan->uang_makan_per_hari),
+                'hari_uang_makan' => (int) ($hariUmManual ?? $tunjangan->hari_uang_makan),
+                'potongan_uang_makan' => (float) ($potonganUm ?? $tunjangan->potongan_uang_makan),
+            ])->save();
+        }
+
+        KehadiranService::hitungUlangSatu($tunjangan->refresh());
+
+        $bagian = array_filter([
+            $tunkinManual ? 'tunjangan kinerja' : null,
+            $umManual ? 'uang makan' : null,
+        ]);
+        $rincian = $bagian === [] ? 'dihitung ulang otomatis' : 'diubah manual ('.implode(' & ', $bagian).')';
+        AuditService::catat('ubah', 'Tunjangan TPP', "Ubah manual {$rincian} {$tunjangan->nama} menjadi Rp ".number_format($tunjangan->tunkin_bruto, 0, ',', '.').'.', PerhitunganTpp::class, $tunjangan->id);
+
+        return back()->with('sukses', 'Besaran tunjangan & uang makan '.$tunjangan->nama.' diperbarui dan dihitung ulang.');
     }
 
     /** Ekspor daftar kalkulasi ke Excel (.xlsx). */

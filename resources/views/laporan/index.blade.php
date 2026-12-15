@@ -171,7 +171,7 @@
                         <td class="whitespace-nowrap">{{ $log->tanggal->translatedFormat('d/m') }}</td>
                         <td class="text-xs font-semibold text-slate-700">{{ \Illuminate\Support\Str::before($log->user->name, ',') }}</td>
                         <td class="max-w-[280px]">{{ Str::limit($log->nama_kegiatan, 70) }}</td>
-                        <td><span class="badge-draft">{{ $log->output->nama }}</span></td>
+                        <td><span class="badge-draft">{{ $log->output?->nama ?? "—" }}</span></td>
                         <td class="text-xs text-slate-500">{{ $log->pengguna }}</td>
                         <td class="text-center">{{ $log->taskTypes->pluck('kode')->implode(' · ') ?: '—' }}</td>
                         <td><x-status :status="$log->status"/></td>

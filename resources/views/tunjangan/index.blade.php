@@ -5,7 +5,7 @@
 <div class="flex flex-wrap items-end justify-between gap-3">
     <div>
         <h1 class="page-title">Kalkulasi Tunjangan Kinerja &amp; Uang Makan</h1>
-        <p class="page-sub">Dihitung otomatis dari rekap kehadiran E-Presensi sesuai aturan potongan (Pengaturan → Tunjangan &amp; Uang Makan).</p>
+        <p class="page-sub">Dihitung otomatis dari rekap kehadiran E-Presensi sesuai aturan potongan (Pengaturan → Tunjangan &amp; Uang Makan){{ $bolehKelola ? ' — besaran dapat diubah manual' : ' — menampilkan kalkulasi atas nama Anda sendiri' }}.</p>
     </div>
     <div class="flex items-center gap-2">
         <x-period-filter :bulan="$bulan" :tahun="$tahun" :extra="['q' => $filter['q'] ?? null, 'unit' => $filter['unit'] ?? null]"/>
@@ -63,8 +63,8 @@
                     <input type="hidden" name="tahun" value="{{ $tahun }}"/>
                     <button class="btn-success btn-sm"><x-icon name="refresh" class="w-4 h-4"/> Hitung Kalkulasi</button>
                 </form>
-                <a href="{{ route('tunjangan.export', ['bulan' => $bulan, 'tahun' => $tahun]) }}" class="btn-secondary btn-sm"><x-icon name="excel" class="w-4 h-4"/> Ekspor Excel</a>
             @endif
+            <a href="{{ route('tunjangan.export', ['bulan' => $bulan, 'tahun' => $tahun]) }}" class="btn-secondary btn-sm"><x-icon name="excel" class="w-4 h-4"/> Ekspor Excel</a>
         </div>
     </div>
 
@@ -91,7 +91,11 @@
                 @foreach ($data as $d)
                     <tr>
                         <td>
-                            <p class="font-semibold text-navy-800">{{ $d->nama }}</p>
+                            <p class="font-semibold text-navy-800">{{ $d->nama }}
+                                @if ($d->tunkin_manual || $d->um_manual)
+                                    <span class="badge bg-amber-50 text-amber-700 border border-amber-200 text-[10px] align-middle" title="Sebagian besaran telah diubah manual">✎ manual</span>
+                                @endif
+                            </p>
                             <p class="text-xs text-slate-400">{{ nip_format($d->nip) }}</p>
                         </td>
                         <td class="text-xs text-slate-500">{{ $d->unit_kerja }}</td>
@@ -108,13 +112,35 @@
                         @if ($bolehKelola)
                         <td class="no-print">
                             <details class="relative">
-                                <summary class="btn-ghost btn-sm cursor-pointer list-none"><x-icon name="edit" class="w-4 h-4"/> Besaran</summary>
-                                <form action="{{ route('tunjangan.update', $d) }}" method="POST" class="absolute right-0 z-20 mt-2 card p-4 w-64 shadow-xl">
+                                <summary class="btn-ghost btn-sm cursor-pointer list-none"><x-icon name="edit" class="w-4 h-4"/> Ubah Manual</summary>
+                                <form action="{{ route('tunjangan.update', $d) }}" method="POST" class="absolute right-0 z-20 mt-2 card p-4 w-80 shadow-xl space-y-3">
                                     @csrf
-                                    <label class="label">Tunkin bruto / bulan (Rp)</label>
-                                    <input type="number" name="tunkin_bruto" value="{{ $d->tunkin_bruto }}" min="0" step="1000" class="input"/>
-                                    <p class="text-[10px] text-slate-400 mt-1">Ubah besaran lalu simpan — baris dihitung ulang otomatis.</p>
-                                    <button class="btn-primary btn-sm w-full mt-3">Simpan</button>
+                                    <p class="font-bold text-sm text-navy-800">Ubah Manual — {{ $d->nama }}</p>
+                                    <div>
+                                        <label class="label">Tunkin bruto / bulan (Rp)</label>
+                                        <input type="number" name="tunkin_bruto" value="{{ $d->tunkin_bruto }}" min="0" step="1000" class="input" required/>
+                                    </div>
+                                    <div>
+                                        <label class="label">Potongan tunkin (Rp)</label>
+                                        <input type="number" name="potongan_tunkin" value="{{ $d->potongan_tunkin }}" min="0" step="1000" class="input" placeholder="Otomatis"/>
+                                        <p class="text-[10px] text-slate-400 mt-1">Kosongkan / biarkan tanpa perubahan agar tetap dihitung otomatis dari kehadiran.</p>
+                                    </div>
+                                    <div class="grid grid-cols-2 gap-3">
+                                        <div>
+                                            <label class="label">Uang makan / hari (Rp)</label>
+                                            <input type="number" name="uang_makan_per_hari" value="{{ $d->uang_makan_per_hari }}" min="0" step="500" class="input" placeholder="Otomatis"/>
+                                        </div>
+                                        <div>
+                                            <label class="label">Hari uang makan</label>
+                                            <input type="number" name="hari_uang_makan" value="{{ $d->hari_uang_makan }}" min="0" max="31" class="input" placeholder="Otomatis"/>
+                                        </div>
+                                    </div>
+                                    <div>
+                                        <label class="label">Potongan uang makan (Rp)</label>
+                                        <input type="number" name="potongan_uang_makan" value="{{ $d->potongan_uang_makan }}" min="0" step="1000" class="input" placeholder="Otomatis"/>
+                                    </div>
+                                    <p class="text-[10px] text-slate-400">Besaran yang diubah akan dipertahankan (ditandai ✎ manual); yang tidak diubah dihitung ulang otomatis dari kehadiran.</p>
+                                    <button class="btn-primary btn-sm w-full">Simpan &amp; Hitung Ulang</button>
                                 </form>
                             </details>
                         </td>

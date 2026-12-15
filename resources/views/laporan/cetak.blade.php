@@ -104,7 +104,7 @@
                                 <td class="border border-slate-400 px-2 py-1.5 text-center align-middle font-semibold whitespace-nowrap" rowspan="{{ $kegiatanPerHari->count() }}">{{ \Carbon\Carbon::parse($tgl)->translatedFormat('j F Y') }}</td>
                             @endif
                             <td class="border border-slate-400 px-2 py-1.5">{{ $log->nama_kegiatan }}</td>
-                            <td class="border border-slate-400 px-2 py-1.5 text-center">{{ $log->output->nama }}</td>
+                            <td class="border border-slate-400 px-2 py-1.5 text-center">{{ $log->output?->nama ?? "—" }}</td>
                             <td class="border border-slate-400 px-2 py-1.5">{{ $log->pengguna }}</td>
                             @foreach ($taskTypes as $t)
                                 <td class="border border-slate-400 px-1 py-1.5 text-center font-bold">{{ $log->taskTypes->contains('kode', $t->kode) ? '√' : '' }}</td>

@@ -18,8 +18,21 @@ class LogKegiatan extends Model
         self::STATUS_DISETUJUI => 'Disetujui',
     ];
 
+    /** Status kehadiran catatan kegiatan (Update 12 Des 2026). */
+    public const PRESENSI_MASUK = 'masuk';
+    public const PRESENSI_DINAS = 'dinas';
+    public const PRESENSI_SAKIT = 'sakit';
+    public const PRESENSI_CUTI = 'cuti';
+
+    public const PRESENSI_LABEL = [
+        self::PRESENSI_MASUK => 'Masuk',
+        self::PRESENSI_DINAS => 'Dinas',
+        self::PRESENSI_SAKIT => 'Sakit',
+        self::PRESENSI_CUTI => 'Cuti',
+    ];
+
     protected $fillable = [
-        'user_id', 'tanggal', 'nama_kegiatan', 'output_id', 'pengguna',
+        'user_id', 'tanggal', 'status_kehadiran', 'nama_kegiatan', 'output_id', 'pengguna',
         'jam_mulai', 'jam_selesai', 'status', 'catatan_revisi',
     ];
 
@@ -56,6 +69,30 @@ class LogKegiatan extends Model
     public function statusLabel(): string
     {
         return self::STATUS_LABEL[$this->status] ?? $this->status;
+    }
+
+    /** Label status kehadiran (Masuk / Dinas / Sakit / Cuti). */
+    public function statusKehadiranLabel(): string
+    {
+        return self::PRESENSI_LABEL[$this->status_kehadiran] ?? $this->status_kehadiran;
+    }
+
+    /** Kegiatan non-kinerja (Sakit / Cuti): tidak perlu rincian kegiatan. */
+    public function isNonKinerja(): bool
+    {
+        return in_array($this->status_kehadiran, [self::PRESENSI_SAKIT, self::PRESENSI_CUTI], true);
+    }
+
+    /** Kelas warna badge sesuai status kehadiran. */
+    public function kelasWarnaKehadiran(): string
+    {
+        return match ($this->status_kehadiran) {
+            self::PRESENSI_MASUK => 'bg-emerald-50 text-emerald-700 border-emerald-200',
+            self::PRESENSI_DINAS => 'bg-sky-50 text-sky-700 border-sky-200',
+            self::PRESENSI_SAKIT => 'bg-amber-50 text-amber-700 border-amber-200',
+            self::PRESENSI_CUTI => 'bg-violet-50 text-violet-700 border-violet-200',
+            default => 'bg-navy-50 text-navy-700 border-navy-100',
+        };
     }
 
     /** Durasi dalam menit berdasarkan jam mulai-selesai. */

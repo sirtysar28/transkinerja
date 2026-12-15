@@ -15,9 +15,8 @@
     // Update 21 Nov 2026: kategori penerapan buku saku pegawai
     $menu[] = ['label' => 'Buku Saku', 'route' => route('buku-saku.index'), 'icon' => 'clipboard', 'active' => request()->routeIs('buku-saku.*')];
     // Update 21 Nov 2026: kalkulasi tunjangan kinerja & uang makan TPP
-    if (in_array($user->role, [\App\Models\User::ROLE_ATASAN, \App\Models\User::ROLE_ADMIN_UNIT, \App\Models\User::ROLE_PIMPINAN, \App\Models\User::ROLE_SUPERADMIN])) {
-        $menu[] = ['label' => 'Tunjangan & Uang Makan', 'route' => route('tunjangan.index'), 'icon' => 'banknotes', 'active' => request()->routeIs('tunjangan.*')];
-    }
+    // Update 12 Des 2026: menu juga tampil pada akun pegawai (data miliknya sendiri)
+    $menu[] = ['label' => 'Tunjangan & Uang Makan', 'route' => route('tunjangan.index'), 'icon' => 'banknotes', 'active' => request()->routeIs('tunjangan.*')];
     // Update 23 Nov 2026: pimpinan juga memantau antrean persetujuan & data pegawai (read-only)
     if (in_array($user->role, [\App\Models\User::ROLE_ATASAN, \App\Models\User::ROLE_ADMIN_UNIT, \App\Models\User::ROLE_PIMPINAN, \App\Models\User::ROLE_SUPERADMIN])) {
         $menu[] = ['label' => 'Persetujuan', 'route' => route('persetujuan.index'), 'icon' => 'check-badge', 'active' => request()->routeIs('persetujuan.*')];

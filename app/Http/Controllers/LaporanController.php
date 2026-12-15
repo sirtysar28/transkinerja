@@ -285,7 +285,7 @@ class LaporanController extends Controller
                 $row++;
                 $ws->setCellValue("A{$row}", $no++)
                     ->setCellValue("C{$row}", $log->nama_kegiatan)
-                    ->setCellValue("D{$row}", $log->output->nama)
+                    ->setCellValue("D{$row}", $log->output?->nama ?? '—')
                     ->setCellValue("E{$row}", $log->pengguna);
                 $kodeJenis = $log->taskTypes->pluck('kode');
                 foreach ($taskTypes as $i => $t) {

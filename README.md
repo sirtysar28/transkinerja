@@ -20,7 +20,7 @@ Aplikasi **pencatatan aktivitas harian (Log Book), pemantauan jam kerja, dan rek
 
 1. **Login modern** — branding Kementerian di kiri, form di kanan, tombol intip password, **CAPTCHA 5 karakter sisi server** (berlaku 10 menit, sekali pakai), throttling percobaan login, login via **username atau NIP**. **Verifikasi dua langkah (OTP)** opsional: setelah password benar, kode OTP dikirim ke email — bisa **ON/OFF** oleh Superadmin di *Pengaturan → OTP & Keamanan* (panjang kode, masa berlaku, dan batas percobaan dapat diatur; kode disimpan hanya sebagai hash SHA-256).
 2. **Dashboard per peran** — Pegawai · Atasan · Admin Unit · Superadmin dengan ringkasan, tren aktivitas, dan status pelaporan.
-3. **Log Book harian** — tanggal, kegiatan, output, pengguna/penerima, **jenis tugas KS/KP/KT** (centang, **hanya satu kategori per kegiatan**), jam mulai–selesai (durasi otomatis), **bukti dukung** (lampiran berkas), riwayat pengajuan, **filter Tanggal/Rentang Tanggal** di samping filter bulan.
+3. **Log Book harian** — tanggal, **status kehadiran Masuk / Dinas / Sakit / Cuti** (Sakit/Cuti tidak perlu mengisi rincian kegiatan — Update 12 Des 2026), kegiatan, output, pengguna/penerima, **jenis tugas KS/KP/KT** (centang, **hanya satu kategori per kegiatan**), jam mulai–selesai (durasi otomatis), **bukti dukung** (lampiran berkas), riwayat pengajuan, **filter Tanggal/Rentang Tanggal** di samping filter bulan.
 4. **Alur persetujuan** — `Draft → Diajukan → Disetujui`, dengan `Perlu Revisi` + catatan atasan. **Laporan disetujui tidak dapat diedit langsung** — hanya melalui mekanisme *buka kembali* oleh Superadmin (pejabat berwenang), lengkap dengan **audit trail**.
 5. **Presensi & jam kerja** — clock-in/clock-out harian + rekap total jam kerja.
 6. **Rekapitulasi & laporan** — harian/bulanan, filter pegawai/jenis tugas/output/status, **cetak Formulir Laporan Bulanan** identik file Excel Lapkin, **ekspor Excel (.xlsx)** — **identitas pegawai lengkap** (NIP terformat, pangkat, jabatan, status kepegawaian, TTL, agama, pendidikan, kontak) + **Ringkasan Produktivitas Bulanan** (total kegiatan, kehadiran hari terisi, total durasi jam kerja, rekap kategori).
@@ -36,7 +36,7 @@ Aplikasi **pencatatan aktivitas harian (Log Book), pemantauan jam kerja, dan rek
 
 | Level | Peran | Ringkasan Kewenangan |
 |---|---|---|
-| 1 | **Pegawai ASN** | Mengelola Log Book sendiri, bukti dukung, mengajukan & memperbaiki revisi, unduh laporan pribadi |
+| 1 | **Pegawai ASN** | Mengelola Log Book sendiri, bukti dukung, mengajukan & memperbaiki revisi, unduh laporan pribadi; **melihat kalkulasi tunjangan kinerja & uang makan atas nama sendiri** (Update 12 Des 2026) |
 | 2 | **Atasan / Pejabat Penilai** | Memeriksa, merevisi, menyetujui laporan bawahan; memantau tim |
 | 3 | **Admin Bagian / Unit Kerja** | Kelola pegawai unit, status pelaporan & rekap unit |
 | 4 | **Pimpinan** | **Melihat laporan kinerja seluruh pegawai** + monitoring lintas unit, **memantau antrean persetujuan & data pegawai lintas unit (read-only)** (tanpa menyetujui/mengelola) |
@@ -88,8 +88,37 @@ tests/Feature/            # 12 uji otomatis (login+captcha, alur persetujuan, RB
 ## Pengujian
 
 ```bash
-php artisan test   # 74 test, 440 assertions
+php artisan test   # 82 test, 531 assertions
 ```
+
+### Pembaruan 12 Desember 2026 — dokumen "Catatan Masukan 12 Des"
+
+1. **Menu penghitungan tukin & uang makan dapat diedit manual** — dialog
+   "Ubah Manual" pada tabel Kalkulasi Tunjangan Kinerja & Uang Makan kini
+   meliputi: tunkin bruto/bulan, potongan tunkin, uang makan per hari, hari
+   uang makan, dan potongan uang makan. Nilai yang diubah ditandai **✎ manual**
+   dan **dipertahankan** saat kalkulasi dihitung ulang; kolom yang dikosongkan
+   dihitung ulang otomatis dari data kehadiran (pengelola: Admin Bagian &
+   Superadmin; tercatat di audit log).
+2. **Catatan kegiatan baru memakai Status Kehadiran "Masuk, Dinas, Sakit, Cuti"** —
+   pilihan status di atas form Log Book. Bila memilih **Sakit / Cuti**, rincian
+   kegiatan (output, nama kegiatan, pengguna, jam, jenis tugas) **tidak perlu
+   diisi** — otomatis disembunyikan di form, nama kegiatan mengikuti status,
+   dan pengajuan tanpa jenis tugas pun diterima. Status ditampilkan sebagai
+   badge berwarna pada daftar & detail Log Book/Persetujuan. Kegiatan biasa
+   (Masuk/Dinas) tetap wajib melengkapi rincian seperti sebelumnya.
+3. **Menu Penghitungan Tunjangan Kinerja muncul pada akun pegawai** — kini semua
+   peran (termasuk **Pegawai ASN**) melihat menu "Tunjangan & Uang Makan";
+   akun pegawai menampilkan **kalkulasi atas nama pegawai tersebut sendiri**
+   (dapat mengekspor Excel & cetak, tanpa hak kelola/ubah).
+4. **Menu Buku Saku menampilkan Jenis-Jenis Buku Saku** — panel warna baku
+   **Merah, Kuning, Hijau, Biru, dan Hitam** dengan jumlah catatan per jenis
+   (sesuai cakupan peran), tampil untuk semua pengguna. Warna kategori
+   penerapan dibakukan ke lima jenis tsb (kategori lama dimigrasikan
+   otomatis; Superadmin memilih warna dari lima jenis ini).
+5. Uji otomatis baru: `Update12DesTest` (menu tunjangan pada akun pegawai sesuai
+   namanya, edit manual + ketahanan saat hitung ulang, Sakit/Cuti tanpa rincian
+   kegiatan, jenis-jenis buku saku), penyesuaian `Update21NovTest`.
 
 ### Pembaruan 8 Desember 2026 — perbaikan temuan pentest 6–7 Des (laporan Tambak7 scan-1796526924174 + Laporan Scan Trijaya SCN-000007)
 

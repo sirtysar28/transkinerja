@@ -25,16 +25,35 @@
             </div>
         @endif
 
-        <div class="grid sm:grid-cols-2 gap-5">
-            <div>
-                <label for="tanggal" class="label">Tanggal Kegiatan <span class="req">*</span></label>
-                <input type="date" id="tanggal" name="tanggal" required max="{{ today()->toDateString() }}"
-                       value="{{ old('tanggal', $log->tanggal?->toDateString()) }}" class="input {{ $errors->has('tanggal') ? 'input-error' : '' }}"/>
-                @error('tanggal')<p class="error-text">{{ $message }}</p>@enderror
+        {{-- Status kehadiran: Masuk / Dinas / Sakit / Cuti (Update 12 Des 2026) --}}
+        <div>
+            <span class="label">Status Kehadiran <span class="req">*</span></span>
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                @foreach (\App\Models\LogKegiatan::PRESENSI_LABEL as $key => $labelStatus)
+                    <label class="flex items-center justify-center gap-2 rounded-xl border border-slate-200 px-3 py-3 cursor-pointer hover:border-navy-300 hover:bg-navy-50/50 transition has-[:checked]:border-navy-500 has-[:checked]:bg-navy-50">
+                        <input type="radio" name="status_kehadiran" value="{{ $key }}" data-status-kehadiran
+                               @checked(old('status_kehadiran', $log->status_kehadiran ?? \App\Models\LogKegiatan::PRESENSI_MASUK) === $key)
+                               class="w-4 h-4 border-slate-300 text-navy-600 focus:ring-navy-400"/>
+                        <span class="text-sm font-bold text-navy-800">{{ $labelStatus }}</span>
+                    </label>
+                @endforeach
             </div>
+            <p class="help-text">Pilih <b>Sakit</b> atau <b>Cuti</b> bila tidak masuk kerja — rincian kegiatan tidak perlu diisi.</p>
+            @error('status_kehadiran')<p class="error-text">{{ $message }}</p>@enderror
+        </div>
+
+        <div>
+            <label for="tanggal" class="label">Tanggal <span class="req">*</span></label>
+            <input type="date" id="tanggal" name="tanggal" required max="{{ today()->toDateString() }}"
+                   value="{{ old('tanggal', $log->tanggal?->toDateString()) }}" class="input {{ $errors->has('tanggal') ? 'input-error' : '' }}"/>
+            @error('tanggal')<p class="error-text">{{ $message }}</p>@enderror
+        </div>
+
+        {{-- Rincian kegiatan — disembunyikan untuk Sakit / Cuti (Update 12 Des 2026) --}}
+        <div id="rincian-kegiatan" class="space-y-5">
             <div>
                 <label for="output_id" class="label">Output <span class="req">*</span></label>
-                <select id="output_id" name="output_id" required class="select {{ $errors->has('output_id') ? 'input-error' : '' }}">
+                <select id="output_id" name="output_id" class="select {{ $errors->has('output_id') ? 'input-error' : '' }}">
                     <option value="">— Pilih output pekerjaan —</option>
                     @foreach ($outputs as $o)
                         <option value="{{ $o->id }}" @selected(old('output_id', $log->output_id) == $o->id)>{{ $o->nama }}</option>
@@ -42,7 +61,6 @@
                 </select>
                 @error('output_id')<p class="error-text">{{ $message }}</p>@enderror
             </div>
-        </div>
 
         <div>
             <label for="nama_kegiatan" class="label">Nama Kegiatan <span class="req">*</span></label>
@@ -92,6 +110,7 @@
             <p class="help-text">Kegiatan strategis (KS), kegiatan pokok (KP), atau kegiatan tambahan (KT) — cukup satu kategori per kegiatan.</p>
             @error('jenis_tugas')<p class="error-text">{{ $message }}</p>@enderror
         </div>
+        {{-- /rincian-kegiatan --}}
 
         <div>
             <label for="lampiran" class="label">Bukti Dukung <span class="normal-case font-normal text-slate-400">(opsional, bisa lebih dari satu)</span></label>
@@ -169,5 +188,22 @@
                 });
             }
         });
+
+        // Status kehadiran Sakit/Cuti: rincian kegiatan tidak perlu diisi (Update 12 Des 2026).
+        function toggleRincianKegiatan() {
+            const dipilih = document.querySelector('input[name="status_kehadiran"]:checked');
+            const nonKinerja = !!dipilih && ['sakit', 'cuti'].includes(dipilih.value);
+            const kotak = document.getElementById('rincian-kegiatan');
+            if (!kotak) return;
+            kotak.classList.toggle('hidden', nonKinerja);
+            kotak.querySelectorAll('input, select, textarea').forEach(function (el) {
+                el.disabled = nonKinerja;
+            });
+        }
+        document.addEventListener('change', function (e) {
+            if (e.target.matches('input[name="status_kehadiran"]')) toggleRincianKegiatan();
+        });
+        document.addEventListener('DOMContentLoaded', toggleRincianKegiatan);
+        toggleRincianKegiatan();
     </script>
 @endpush

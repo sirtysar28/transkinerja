@@ -57,7 +57,7 @@
                         </td>
                         <td class="whitespace-nowrap font-semibold text-navy-800">{{ $log->tanggal->translatedFormat('d M Y') }}</td>
                         <td class="max-w-[280px]">{{ Str::limit($log->nama_kegiatan, 80) }}</td>
-                        <td><span class="badge-draft">{{ $log->output->nama }}</span></td>
+                        <td><span class="badge-draft">{{ $log->output?->nama ?? "—" }}</span></td>
                         <td class="text-xs text-slate-500">{{ $log->pengguna }}</td>
                         <td class="text-center">
                             <div class="flex gap-1 justify-center">

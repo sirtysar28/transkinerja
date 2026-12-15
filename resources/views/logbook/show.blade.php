@@ -27,13 +27,18 @@
             <div class="px-4 sm:px-5 pb-5">
                 <p class="text-base font-semibold text-slate-800 leading-relaxed">{{ $log->nama_kegiatan }}</p>
                 <div class="grid sm:grid-cols-2 gap-x-8 gap-y-4 mt-5 text-sm">
+                    <div><p class="label !mb-0.5">Status Kehadiran</p><p><span class="badge border py-1 {{ $log->kelasWarnaKehadiran() }}">{{ $log->statusKehadiranLabel() }}</span></p></div>
                     <div><p class="label !mb-0.5">Tanggal</p><p class="font-medium text-slate-700">{{ $log->tanggal->translatedFormat('l, d F Y') }}</p></div>
-                    <div><p class="label !mb-0.5">Output</p><p><span class="badge-draft">{{ $log->output->nama }}</span></p></div>
+                    <div><p class="label !mb-0.5">Output</p><p><span class="badge-draft">{{ $log->output?->nama ?? '—' }}</span></p></div>
                     <div><p class="label !mb-0.5">Pengguna / Penerima</p><p class="font-medium text-slate-700">{{ $log->pengguna }}</p></div>
                     <div><p class="label !mb-0.5">Jam Kerja</p>
                         <p class="font-medium text-slate-700">
-                            {{ $log->jam_mulai ?: '--:--' }} – {{ $log->jam_selesai ?: '--:--' }}
-                            @if ($log->durasiMenit()) <span class="text-slate-400">({{ durasi_format($log->durasiMenit()) }})</span>@endif
+                            @if ($log->isNonKinerja())
+                                —
+                            @else
+                                {{ $log->jam_mulai ?: '--:--' }} – {{ $log->jam_selesai ?: '--:--' }}
+                                @if ($log->durasiMenit()) <span class="text-slate-400">({{ durasi_format($log->durasiMenit()) }})</span>@endif
+                            @endif
                         </p>
                     </div>
                     <div class="sm:col-span-2"><p class="label !mb-0.5">Jenis Tugas</p>

@@ -121,7 +121,7 @@
                             <div class="w-px bg-slate-100 shrink-0"></div>
                             <div class="min-w-0 flex-1">
                                 <a href="{{ route('logbook.show', $k) }}" class="text-sm font-semibold text-slate-800 hover:text-navy-700">{{ $k->nama_kegiatan }}</a>
-                                <p class="text-xs text-slate-500 mt-0.5">{{ $k->output->nama }} • {{ $k->pengguna }}</p>
+                                <p class="text-xs text-slate-500 mt-0.5">{{ $k->output?->nama ?? "—" }} • {{ $k->pengguna }}</p>
                                 <div class="flex flex-wrap items-center gap-1.5 mt-2">
                                     @foreach ($k->taskTypes as $t)
                                         <span class="badge bg-navy-50 text-navy-700 border-navy-100">{{ $t->kode }}</span>
@@ -361,7 +361,7 @@
                     <tr>
                         <td class="whitespace-nowrap font-semibold text-slate-700">{{ \Illuminate\Support\Str::before($a->user->name, ',') }}</td>
                         <td class="max-w-[220px] sm:max-w-none">{{ \Illuminate\Support\Str::limit($a->nama_kegiatan, 60) }}</td>
-                        <td><span class="badge-draft">{{ $a->output->nama }}</span></td>
+                        <td><span class="badge-draft">{{ $a->output?->nama ?? "—" }}</span></td>
                         <td class="whitespace-nowrap">{{ $a->tanggal->translatedFormat('d M') }}</td>
                         <td><x-status :status="$a->status"/></td>
                     </tr>

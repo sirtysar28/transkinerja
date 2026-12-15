@@ -35,6 +35,8 @@ class BukuSakuController extends Controller
             'kategoriList' => BukuSakuKategori::orderBy('nama')->get(),
             'isSuperadmin' => $user->role === User::ROLE_SUPERADMIN,
             'filter' => $request->only(['q', 'kategori']),
+            // Jenis-jenis buku saku: Merah, Kuning, Hijau, Biru & Hitam (Update 12 Des 2026)
+            'jenisWarna' => $this->jenisWarna($user),
         ]);
     }
 
@@ -44,6 +46,28 @@ class BukuSakuController extends Controller
             'entri' => new BukuSakuEntri(['tanggal' => today()->format('Y-m-d')]),
             'kategoriList' => BukuSakuKategori::where('is_aktif', true)->orderBy('nama')->get(),
         ]);
+    }
+
+    /**
+     * Ringkasan jenis-jenis buku saku menurut warna baku — Merah, Kuning, Hijau,
+     * Biru & Hitam — dengan jumlah catatan sesuai cakupan peran pengguna.
+     */
+    private function jenisWarna(User $user): array
+    {
+        $cakupan = BukuSakuEntri::query()
+            ->when($user->role === User::ROLE_PEGAWAI, fn ($q) => $q->where('user_id', $user->id))
+            ->when($user->role === User::ROLE_ATASAN, fn ($q) => $q->where(fn ($w) => $w->where('user_id', $user->id)->orWhereIn('user_id', $user->bawahan()->pluck('id'))))
+            ->when($user->role === User::ROLE_ADMIN_UNIT && $user->unit_kerja_id, fn ($q) => $q->where(fn ($w) => $w->where('user_id', $user->id)->orWhereHas('user', fn ($u) => $u->where('unit_kerja_id', $user->unit_kerja_id))));
+
+        $ringkasan = [];
+        foreach (BukuSakuKategori::JENIS_WARNA as $warna => $label) {
+            $ringkasan[$warna] = [
+                'label' => $label,
+                'jumlah' => (clone $cakupan)->whereHas('kategori', fn ($q) => $q->where('warna', $warna))->count(),
+            ];
+        }
+
+        return $ringkasan;
     }
 
     public function store(Request $request)
@@ -131,8 +155,11 @@ class BukuSakuController extends Controller
         $valid = $request->validate([
             'nama' => ['required', 'string', 'max:100'],
             'deskripsi' => ['nullable', 'string'],
-            'warna' => ['nullable', 'in:navy,emerald,sky,violet,amber,rose,cyan'],
-        ], ['nama.required' => 'Nama kategori wajib diisi.']);
+            'warna' => ['nullable', 'in:'.implode(',', array_keys(BukuSakuKategori::JENIS_WARNA))],
+        ], [
+            'nama.required' => 'Nama kategori wajib diisi.',
+            'warna.in' => 'Warna jenis buku saku harus salah satu dari: Merah, Kuning, Hijau, Biru, Hitam.',
+        ]);
 
         $kode = mb_strtoupper(substr(preg_replace('/[^A-Za-z0-9]+/u', '', $valid['nama']), 0, 20));
         $kategori = BukuSakuKategori::updateOrCreate(

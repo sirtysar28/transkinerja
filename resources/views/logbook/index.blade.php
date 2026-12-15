@@ -96,13 +96,17 @@
                                 <p class="text-[11px] text-rose-500 mt-0.5">↩ {{ Str::limit($log->catatan_revisi, 60) }}</p>
                             @endif
                         </td>
-                        <td><span class="badge-draft">{{ $log->output->nama }}</span></td>
+                        <td><span class="badge-draft">{{ $log->output?->nama ?? '—' }}</span></td>
                         <td class="text-xs text-slate-500">{{ $log->pengguna }}</td>
                         <td class="text-center">
                             <div class="flex gap-1 justify-center">
-                                @foreach ($log->taskTypes as $t)
-                                    <span class="badge bg-navy-50 text-navy-700 border-navy-100" title="{{ $t->nama }}">{{ $t->kode }}</span>
-                                @endforeach
+                                @if ($log->isNonKinerja())
+                                    <span class="badge border {{ $log->kelasWarnaKehadiran() }}" title="Status kehadiran: {{ $log->statusKehadiranLabel() }}">{{ $log->statusKehadiranLabel() }}</span>
+                                @else
+                                    @foreach ($log->taskTypes as $t)
+                                        <span class="badge bg-navy-50 text-navy-700 border-navy-100" title="{{ $t->nama }}">{{ $t->kode }}</span>
+                                    @endforeach
+                                @endif
                             </div>
                         </td>
                         <td class="text-center text-xs whitespace-nowrap text-slate-600">

@@ -35,7 +35,7 @@
                                 <x-icon name="book" class="w-4 h-4 text-navy-300 shrink-0"/>
                                 <div class="min-w-0 flex-1">
                                     <p class="text-sm font-semibold text-slate-800 group-hover:text-navy-700 truncate">{{ $k->nama_kegiatan }}</p>
-                                    <p class="text-[11px] text-slate-400 truncate">{{ $k->user->name }} • {{ $k->tanggal->translatedFormat('d M Y') }} • {{ $k->output->nama }}</p>
+                                    <p class="text-[11px] text-slate-400 truncate">{{ $k->user->name }} • {{ $k->tanggal->translatedFormat('d M Y') }} • {{ $k->output?->nama ?? "—" }}</p>
                                 </div>
                                 <span class="shrink-0"><x-status :status="$k->status"/></span>
                             </a>

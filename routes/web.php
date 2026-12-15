@@ -106,13 +106,17 @@ Route::middleware(['auth'])->group(function () {
         Route::get('/export', [KehadiranController::class, 'export'])->name('kehadiran.export');
     });
 
-    // Kalkulasi Tunjangan Kinerja & Uang Makan (atasan, admin unit, pimpinan & superadmin)
-    Route::middleware('role:atasan,admin_unit,pimpinan,superadmin')->prefix('tunjangan')->name('tunjangan.')->group(function () {
+    // Kalkulasi Tunjangan Kinerja & Uang Makan — Update 12 Des 2026: menu juga
+    // tampil pada akun pegawai (data miliknya sendiri); pengelolaan kalkulasi &
+    // ubah manual tetap untuk admin bagian & superadmin.
+    Route::middleware('role:pegawai,atasan,admin_unit,pimpinan,superadmin')->prefix('tunjangan')->name('tunjangan.')->group(function () {
         Route::get('/', [TunjanganController::class, 'index'])->name('index');
-        Route::post('/generate', [TunjanganController::class, 'generate'])->name('generate');
-        Route::post('/{tunjangan}', [TunjanganController::class, 'update'])->name('update');
         Route::get('/export', [TunjanganController::class, 'export'])->name('export');
         Route::get('/cetak', [TunjanganController::class, 'cetak'])->name('cetak');
+        Route::middleware('role:admin_unit,superadmin')->group(function () {
+            Route::post('/generate', [TunjanganController::class, 'generate'])->name('generate');
+            Route::post('/{tunjangan}', [TunjanganController::class, 'update'])->name('update');
+        });
     });
 
     // Kategori Penerapan Buku Saku Pegawai (semua peran mencatat; kategori oleh Superadmin)
