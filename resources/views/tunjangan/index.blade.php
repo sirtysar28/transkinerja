@@ -111,38 +111,7 @@
                         <td class="text-right font-bold text-emerald-700">Rp {{ number_format($d->total_diterima, 0, ',', '.') }}</td>
                         @if ($bolehKelola)
                         <td class="no-print">
-                            <details class="relative">
-                                <summary class="btn-ghost btn-sm cursor-pointer list-none"><x-icon name="edit" class="w-4 h-4"/> Ubah Manual</summary>
-                                <form action="{{ route('tunjangan.update', $d) }}" method="POST" class="absolute right-0 z-20 mt-2 card p-4 w-80 shadow-xl space-y-3">
-                                    @csrf
-                                    <p class="font-bold text-sm text-navy-800">Ubah Manual — {{ $d->nama }}</p>
-                                    <div>
-                                        <label class="label">Tunkin bruto / bulan (Rp)</label>
-                                        <input type="number" name="tunkin_bruto" value="{{ $d->tunkin_bruto }}" min="0" step="1000" class="input" required/>
-                                    </div>
-                                    <div>
-                                        <label class="label">Potongan tunkin (Rp)</label>
-                                        <input type="number" name="potongan_tunkin" value="{{ $d->potongan_tunkin }}" min="0" step="1000" class="input" placeholder="Otomatis"/>
-                                        <p class="text-[10px] text-slate-400 mt-1">Kosongkan / biarkan tanpa perubahan agar tetap dihitung otomatis dari kehadiran.</p>
-                                    </div>
-                                    <div class="grid grid-cols-2 gap-3">
-                                        <div>
-                                            <label class="label">Uang makan / hari (Rp)</label>
-                                            <input type="number" name="uang_makan_per_hari" value="{{ $d->uang_makan_per_hari }}" min="0" step="500" class="input" placeholder="Otomatis"/>
-                                        </div>
-                                        <div>
-                                            <label class="label">Hari uang makan</label>
-                                            <input type="number" name="hari_uang_makan" value="{{ $d->hari_uang_makan }}" min="0" max="31" class="input" placeholder="Otomatis"/>
-                                        </div>
-                                    </div>
-                                    <div>
-                                        <label class="label">Potongan uang makan (Rp)</label>
-                                        <input type="number" name="potongan_uang_makan" value="{{ $d->potongan_uang_makan }}" min="0" step="1000" class="input" placeholder="Otomatis"/>
-                                    </div>
-                                    <p class="text-[10px] text-slate-400">Besaran yang diubah akan dipertahankan (ditandai ✎ manual); yang tidak diubah dihitung ulang otomatis dari kehadiran.</p>
-                                    <button class="btn-primary btn-sm w-full">Simpan &amp; Hitung Ulang</button>
-                                </form>
-                            </details>
+                            <button type="button" data-modal-target="modal-tun-{{ $d->id }}" class="btn-ghost btn-sm" title="Ubah manual"><x-icon name="edit" class="w-4 h-4"/> Ubah Manual</button>
                         </td>
                         @endif
                     </tr>
@@ -159,4 +128,53 @@
                  sub="{{ $adaKehadiran ? 'Klik «Hitung Kalkulasi» untuk menghitung dari data kehadiran periode ini.' : 'Belum ada data kehadiran — import rekap E-Presensi dulu di menu Rekap Kehadiran.' }}"/>
     @endif
 </div>
+
+@if ($bolehKelola)
+    @foreach ($data as $d)
+        {{-- Popup ubah manual tukin & uang makan — tampil di tengah layar --}}
+        <div id="modal-tun-{{ $d->id }}" class="modal-root hidden">
+            <div class="modal-backdrop"></div>
+            <div class="modal-box">
+                <div class="flex items-center justify-between gap-2 mb-4">
+                    <p class="font-bold text-navy-900">Ubah Manual — {{ $d->nama }}</p>
+                    {{-- Tutup popup tanpa menyimpan perubahan (batal edit manual) --}}
+                    <button type="button" data-modal-close class="btn-ghost btn-sm !px-1.5 !text-slate-400 hover:!text-rose-500" title="Tutup tanpa mengubah">
+                        <x-icon name="x" class="w-4 h-4"/>
+                    </button>
+                </div>
+                <form action="{{ route('tunjangan.update', $d) }}" method="POST" class="space-y-3">
+                    @csrf
+                    <div>
+                        <label class="label">Tunkin bruto / bulan (Rp)</label>
+                        <input type="number" name="tunkin_bruto" value="{{ $d->tunkin_bruto }}" min="0" step="1000" class="input" required/>
+                    </div>
+                    <div>
+                        <label class="label">Potongan tunkin (Rp)</label>
+                        <input type="number" name="potongan_tunkin" value="{{ $d->potongan_tunkin }}" min="0" step="1000" class="input" placeholder="Otomatis"/>
+                        <p class="text-[10px] text-slate-400 mt-1">Kosongkan / biarkan tanpa perubahan agar tetap dihitung otomatis dari kehadiran.</p>
+                    </div>
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <label class="label">Uang makan / hari (Rp)</label>
+                            <input type="number" name="uang_makan_per_hari" value="{{ $d->uang_makan_per_hari }}" min="0" step="500" class="input" placeholder="Otomatis"/>
+                        </div>
+                        <div>
+                            <label class="label">Hari uang makan</label>
+                            <input type="number" name="hari_uang_makan" value="{{ $d->hari_uang_makan }}" min="0" max="31" class="input" placeholder="Otomatis"/>
+                        </div>
+                    </div>
+                    <div>
+                        <label class="label">Potongan uang makan (Rp)</label>
+                        <input type="number" name="potongan_uang_makan" value="{{ $d->potongan_uang_makan }}" min="0" step="1000" class="input" placeholder="Otomatis"/>
+                    </div>
+                    <p class="text-[10px] text-slate-400">Besaran yang diubah akan dipertahankan (ditandai ✎ manual); yang tidak diubah dihitung ulang otomatis dari kehadiran.</p>
+                    <div class="flex justify-end gap-2 pt-1">
+                        <button type="button" data-modal-close class="btn-secondary btn-sm">Batal</button>
+                        <button class="btn-primary btn-sm">Simpan &amp; Hitung Ulang</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    @endforeach
+@endif
 @endsection

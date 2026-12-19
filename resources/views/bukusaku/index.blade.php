@@ -85,11 +85,32 @@
         </div>
     </div>
     <div class="p-5 pt-0 grid sm:grid-cols-2 lg:grid-cols-5 gap-3">
+        @php
+            /* Kelas badge per jenis warna — ditulis langsung di blade agar selalu
+               terbaca Tailwind (file app/Models/*.php tidak dipindai saat build). */
+            $badgeWarna = [
+                'merah'  => 'bg-rose-100 text-rose-800 border-rose-300',
+                'kuning' => 'bg-amber-100 text-amber-800 border-amber-300',
+                'hijau'  => 'bg-emerald-100 text-emerald-800 border-emerald-300',
+                'biru'   => 'bg-sky-100 text-sky-800 border-sky-300',
+                'hitam'  => 'bg-slate-800 text-white border-slate-900',
+            ];
+        @endphp
         @foreach ($jenisWarna as $warna => $jenis)
-            <div class="rounded-xl border p-4 {{ \App\Models\BukuSakuKategori::kelasJenis($warna) }}">
-                <span class="badge border {{ \App\Models\BukuSakuKategori::badgeJenis($warna) }}">{{ $jenis['label'] }}</span>
-                <p class="mt-3 text-2xl font-extrabold leading-none">{{ $jenis['jumlah'] }}</p>
-                <p class="text-xs opacity-80 mt-1">catatan</p>
+            {{-- Semua kartu berlatar putih — warna jenis terlihat dari gambar buku saku --}}
+            <div class="group rounded-xl border border-slate-200 bg-white overflow-hidden shadow-card transition hover:shadow-lg hover:-translate-y-0.5">
+                {{-- Gambar buku saku sesuai jenis warna (Merah, Kuning, Hijau, Biru, Hitam) --}}
+                <img src="{{ asset(\App\Models\BukuSakuKategori::gambarJenis($warna)) }}"
+                     alt="Buku saku jenis {{ $jenis['label'] }}"
+                     class="w-full aspect-[591/835] object-cover object-top bg-white"
+                     loading="lazy"/>
+                <div class="p-3 border-t border-slate-100 text-navy-800">
+                    <div class="flex items-center justify-between gap-2">
+                        <span class="badge border {{ $badgeWarna[$warna] ?? 'bg-navy-50 text-navy-700 border-navy-100' }}">{{ $jenis['label'] }}</span>
+                        <span class="text-xs text-slate-500">catatan</span>
+                    </div>
+                    <p class="mt-2 text-2xl font-extrabold leading-none text-navy-900">{{ $jenis['jumlah'] }}</p>
+                </div>
             </div>
         @endforeach
     </div>

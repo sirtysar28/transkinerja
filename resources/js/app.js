@@ -311,6 +311,16 @@ function initConfirm() {
             btn.closest('.modal-root')?.classList.add('hidden');
         });
     });
+
+    // Klik backdrop menutup modal (batal)
+    document.querySelectorAll('.modal-root .modal-backdrop').forEach((bd) => {
+        bd.addEventListener('click', () => bd.closest('.modal-root')?.classList.add('hidden'));
+    });
+    // Escape menutup modal yang terbuka
+    document.addEventListener('keydown', (e) => {
+        if (e.key !== 'Escape') return;
+        document.querySelectorAll('.modal-root:not(.hidden)').forEach((m) => m.classList.add('hidden'));
+    });
 }
 
 /* ---------- Tombol intip password ---------- */

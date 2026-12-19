@@ -49,6 +49,15 @@ class BukuSakuKategori extends Model
         };
     }
 
+    /** Gambar (cover) buku saku per jenis warna — Update 12 Des 2026. */
+    public static function gambarJenis(string $warna): string
+    {
+        return match ($warna) {
+            'merah', 'kuning', 'hijau', 'biru', 'hitam' => 'images/bukusaku/'.$warna.'.jpg',
+            default => 'images/bukusaku/hitam.jpg',
+        };
+    }
+
     /** Kelas latar kartu jenis buku saku (warna lebih pekat untuk panel jenis). */
     public static function kelasJenis(string $warna): string
     {
